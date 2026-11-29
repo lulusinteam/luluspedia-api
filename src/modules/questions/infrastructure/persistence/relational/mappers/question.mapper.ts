@@ -4,6 +4,8 @@ import { FileEntity } from '../../../../../files/infrastructure/persistence/rela
 import { FileMapper } from '../../../../../files/infrastructure/persistence/relational/mappers/file.mapper';
 import { OptionMapper } from '../../../../../options/infrastructure/persistence/relational/mappers/option.mapper';
 import { QuestionEntity } from '../entities/question.entity';
+import { TryoutGroupEntity } from '../../../../../tryouts/infrastructure/persistence/relational/entities/tryout-group.entity';
+import { TryoutGroupMapper } from '../../../../../tryouts/infrastructure/persistence/relational/mappers/tryout-group.mapper';
 import { DifficultyEnum, ScoringTypeEnum } from '../../../../questions.enum';
 
 export class QuestionMapper {
@@ -37,6 +39,14 @@ export class QuestionMapper {
         .sort((a, b) => (a.orderNumber || 0) - (b.orderNumber || 0));
     }
 
+    if (raw.group) {
+      domainEntity.group = TryoutGroupMapper.toDomain(raw.group);
+      domainEntity.groupId = raw.group.id;
+    } else {
+      domainEntity.group = null;
+      domainEntity.groupId = null;
+    }
+
     return domainEntity;
   }
 
@@ -60,6 +70,18 @@ export class QuestionMapper {
       const tryout = new TryoutEntity();
       tryout.id = domainEntity.tryout.id;
       persistenceEntity.tryout = tryout;
+    }
+
+    if (domainEntity.groupId) {
+      const group = new TryoutGroupEntity();
+      group.id = domainEntity.groupId;
+      persistenceEntity.group = group;
+    } else if (domainEntity.group?.id) {
+      const group = new TryoutGroupEntity();
+      group.id = domainEntity.group.id;
+      persistenceEntity.group = group;
+    } else {
+      persistenceEntity.group = null;
     }
 
     if (domainEntity.image || domainEntity.imageId) {

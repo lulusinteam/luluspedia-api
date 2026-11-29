@@ -47,6 +47,7 @@ export class QuestionRelationalRepository implements QuestionRepository {
       take: paginationOptions.limit,
       where,
       relations: {
+        group: true,
         options: {
           image: true,
         },
@@ -66,6 +67,7 @@ export class QuestionRelationalRepository implements QuestionRepository {
     const entity = await this.questionRepository.findOne({
       where: { id },
       relations: {
+        group: true,
         options: {
           image: true,
         },
@@ -81,6 +83,7 @@ export class QuestionRelationalRepository implements QuestionRepository {
     const entities = await this.questionRepository.find({
       where: { id: In(ids) },
       relations: {
+        group: true,
         options: {
           image: true,
         },

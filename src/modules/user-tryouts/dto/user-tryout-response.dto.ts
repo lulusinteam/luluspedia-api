@@ -18,6 +18,15 @@ export class UserTryoutQuestionResponseDto {
   @ApiProperty()
   orderNumber: number;
 
+  @ApiProperty({ required: false, nullable: true })
+  groupId?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  groupLabel?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  groupOrderNumber?: number | null;
+
   @ApiProperty()
   content: string;
 
@@ -66,6 +75,19 @@ export class UserTryoutResponseDto {
 
   @ApiProperty({ description: 'Actual time taken in seconds' })
   elapsedTimeInSeconds: number;
+
+  @ApiProperty({
+    type: Object,
+    isArray: true,
+    required: false,
+    description: 'Snapshot of tryout groups taken when the attempt started',
+  })
+  groups?: {
+    id: string;
+    label: string;
+    orderNumber: number;
+    passingGrade: number;
+  }[];
 
   @ApiProperty({ type: [UserTryoutQuestionResponseDto], required: false })
   questions?: UserTryoutQuestionResponseDto[];

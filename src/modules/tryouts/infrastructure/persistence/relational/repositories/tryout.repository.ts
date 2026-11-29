@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { TryoutEntity } from '../entities/tryout.entity';
+import { TryoutGroupEntity } from '../entities/tryout-group.entity';
+import { QuestionEntity } from '../../../../../questions/infrastructure/persistence/relational/entities/question.entity';
+import { QuestionMapper } from '../../../../../questions/infrastructure/persistence/relational/mappers/question.mapper';
+import { TryoutGroupMapper } from '../mappers/tryout-group.mapper';
+import { TryoutGroup } from '../../../../domain/tryout-group';
 import { CategoryEntity } from '../../../../../categories/infrastructure/persistence/relational/entities/category.entity';
 import { RatingEntity } from '../../../../../ratings/infrastructure/persistence/relational/entities/rating.entity';
 import { WishlistEntity } from '../../../../../wishlists/infrastructure/persistence/relational/entities/wishlist.entity';
@@ -10,6 +15,7 @@ import { Tryout } from '../../../../domain/tryout';
 import { TryoutRepository } from '../../tryout.repository';
 import { TryoutMapper } from '../mappers/tryout.mapper';
 import { IPaginationOptions } from '../../../../../../utils/types/pagination-options';
+import { ApiException } from '../../../../../../utils/exceptions/api.exception';
 import { TryoutStatusEnum } from '../../../../tryouts.enum';
 
 @Injectable()
@@ -19,10 +25,21 @@ export class TryoutRelationalRepository implements TryoutRepository {
     private readonly tryoutRepository: Repository<TryoutEntity>,
     @InjectRepository(CategoryEntity)
     private readonly categoryRepository: Repository<CategoryEntity>,
+    @InjectRepository(TryoutGroupEntity)
+    private readonly groupRepository: Repository<TryoutGroupEntity>,
   ) {}
 
   async create(data: Tryout): Promise<Tryout> {
+    // Validate before persisting anything so a rejected payload leaves no
+    // half-written tryout behind.
+    this.validatePassingGradesFromPayload(data.groups, data.questions);
+
     const persistenceModel = TryoutMapper.toPersistence(data);
+
+    // Questions and groups are persisted separately so that questions can
+    // reference groups that do not have an id yet.
+    delete (persistenceModel as any).questions;
+    delete (persistenceModel as any).groups;
 
     // If category is provided by slug instead of UUID
     if (data.category && data.category.id) {
@@ -52,16 +69,202 @@ export class TryoutRelationalRepository implements TryoutRepository {
       this.tryoutRepository.create(persistenceModel),
     );
 
-    // Reload with relations (but skip questions as they are separate)
+    const groupIdByKey = await this.saveGroups(newEntity.id, data.groups);
+    await this.saveQuestions(newEntity.id, data.questions, groupIdByKey);
+
+    // Reload with relations
     const finalEntity = await this.tryoutRepository.findOne({
       where: { id: newEntity.id },
       relations: {
         category: true,
         cover: true,
+        groups: true,
       },
     });
 
     return TryoutMapper.toDomain(finalEntity!);
+  }
+
+  /**
+   * Persist groups for a tryout and return a map of groupKey -> groupId.
+   * The key is only used inside the request payload to let questions point to
+   * groups that have not been persisted yet.
+   */
+  private async saveGroups(
+    tryoutId: string,
+    groups?: TryoutGroup[],
+  ): Promise<Map<string, string>> {
+    const groupIdByKey = new Map<string, string>();
+
+    if (!groups || groups.length === 0) {
+      return groupIdByKey;
+    }
+
+    const ordered = [...groups].sort(
+      (a, b) => (a.orderNumber || 0) - (b.orderNumber || 0),
+    );
+
+    for (let index = 0; index < ordered.length; index++) {
+      const group = ordered[index];
+      const entity = TryoutGroupMapper.toPersistence({
+        ...group,
+        orderNumber: group.orderNumber || index + 1,
+      });
+      entity.tryout = { id: tryoutId } as TryoutEntity;
+
+      const saved = await this.groupRepository.save(
+        this.groupRepository.create(entity),
+      );
+
+      const keys = [(group as any).key, (group as any).id].filter(
+        (k): k is string => typeof k === 'string' && k.length > 0,
+      );
+      keys.forEach(key => groupIdByKey.set(key, saved.id));
+      // Also allow referring by position in the payload.
+      groupIdByKey.set(String(index), saved.id);
+    }
+
+    return groupIdByKey;
+  }
+
+  private resolveQuestionGroupId(
+    question: any,
+    groupIdByKey: Map<string, string>,
+  ): string | null {
+    const rawId = question.groupId ?? question.group?.id ?? null;
+    if (rawId) {
+      return groupIdByKey.get(rawId) ?? rawId;
+    }
+
+    const key = question.groupKey;
+    if (key && groupIdByKey.has(key)) {
+      return groupIdByKey.get(key)!;
+    }
+
+    return null;
+  }
+
+  /**
+   * Total possible points for a question: `correctPoint` for point based
+   * questions, or the highest option weight for weight based ones.
+   */
+  private getQuestionMaxPoints(question: any): number {
+    if (question.scoringType === 'weight') {
+      const weights = (question.options ?? []).map(
+        (option: any) => Number(option.weight) || 0,
+      );
+      return weights.length > 0 ? Math.max(...weights) : 0;
+    }
+
+    return Number(question.correctPoint) || 0;
+  }
+
+  private mapGroupsToPayload(groups?: TryoutGroup[]): TryoutGroup[] {
+    return (groups ?? []).map(group => ({
+      ...group,
+      key: group.id,
+    })) as TryoutGroup[];
+  }
+
+  /**
+   * Guards against a passing grade that can never be reached. The maximum
+   * value itself is intentionally not returned to the client.
+   */
+  private validatePassingGradesFromPayload(
+    groups: TryoutGroup[] | undefined,
+    questions: any[] | undefined,
+    existingQuestions: any[] = [],
+  ): void {
+    if (!groups || groups.length === 0) {
+      return;
+    }
+
+    const orderedGroups = [...groups].sort(
+      (a, b) => (a.orderNumber || 0) - (b.orderNumber || 0),
+    );
+
+    // Identity used by questions to reference groups inside the payload.
+    const identityOf = (group: TryoutGroup, index: number): string =>
+      (group as any).key || group.id || String(index);
+
+    const groupByIdentity = new Map<string, TryoutGroup>();
+    orderedGroups.forEach((group, index) => {
+      groupByIdentity.set(identityOf(group, index), group);
+      // Questions already stored in DB reference groups by their real id.
+      if (group.id) groupByIdentity.set(group.id, group);
+    });
+
+    const maxByIdentity = new Map<string, number>();
+
+    // Questions already persisted keep counting towards the group maximum,
+    // otherwise a groups-only PATCH could bypass the validation.
+    for (const question of existingQuestions) {
+      const groupId = question.group?.id ?? question.groupId ?? null;
+      if (!groupId || !groupByIdentity.has(groupId)) continue;
+      maxByIdentity.set(
+        groupId,
+        (maxByIdentity.get(groupId) ?? 0) + this.getQuestionMaxPoints(question),
+      );
+    }
+
+    for (const question of questions ?? []) {
+      const identity =
+        question.groupKey ?? question.groupId ?? question.group?.id ?? null;
+
+      if (!identity) {
+        continue;
+      }
+
+      const match = groupByIdentity.has(identity)
+        ? identity
+        : orderedGroups[Number(identity)]
+          ? identityOf(orderedGroups[Number(identity)], Number(identity))
+          : null;
+
+      if (!match) {
+        continue;
+      }
+
+      maxByIdentity.set(
+        match,
+        (maxByIdentity.get(match) ?? 0) + this.getQuestionMaxPoints(question),
+      );
+    }
+
+    groupByIdentity.forEach((group, identity) => {
+      const maxPoints = maxByIdentity.get(identity);
+      if (maxPoints === undefined) {
+        return;
+      }
+
+      if (group.passingGrade > maxPoints) {
+        throw ApiException.fail('passingGradeTooHigh', {
+          groups: `Passing grade grup "${group.label}" melebihi total nilai soal grup ini.`,
+        });
+      }
+    });
+  }
+
+  private async saveQuestions(
+    tryoutId: string,
+    questions: any[] | undefined,
+    groupIdByKey: Map<string, string>,
+  ): Promise<void> {
+    if (!questions || questions.length === 0) {
+      return;
+    }
+
+    const entities = questions.map((question, index) => {
+      const entity = QuestionMapper.toPersistence({
+        ...question,
+        orderNumber: question.orderNumber || index + 1,
+        groupId: this.resolveQuestionGroupId(question, groupIdByKey),
+      });
+      entity.tryout = { id: tryoutId } as TryoutEntity;
+      return entity;
+    });
+
+    await this.tryoutRepository.manager.save(QuestionEntity, entities);
   }
 
   async findAllWithPagination({
@@ -87,7 +290,9 @@ export class TryoutRelationalRepository implements TryoutRepository {
       relations: {
         category: true,
         cover: true,
+        groups: true,
         questions: {
+          group: true,
           options: {
             image: true,
           },
@@ -182,7 +387,9 @@ export class TryoutRelationalRepository implements TryoutRepository {
     const entity = await this.tryoutRepository.findOne({
       where: { id },
       relations: {
+        groups: true,
         questions: {
+          group: true,
           options: {
             image: true,
           },
@@ -236,7 +443,27 @@ export class TryoutRelationalRepository implements TryoutRepository {
       }
     }
 
-    // 3. MERGE PAYLOAD INTO DOMAIN ENTITY
+    // 3. SYNC GROUPS (only when explicitly provided)
+    let groupIdByKey = new Map<string, string>();
+    if (payload.groups !== undefined) {
+      this.validatePassingGradesFromPayload(
+        payload.groups,
+        payload.questions,
+        (entity.questions || []).map(question => ({
+          ...question,
+          groupId: question.group?.id ?? null,
+        })),
+      );
+      groupIdByKey = await this.syncGroups(entity, payload.groups);
+    } else {
+      // Keep existing assignments resolvable by id and by label.
+      (entity.groups || []).forEach(group => {
+        groupIdByKey.set(group.id, group.id);
+        groupIdByKey.set(group.label, group.id);
+      });
+    }
+
+    // 4. MERGE PAYLOAD INTO DOMAIN ENTITY
     const domainEntity = TryoutMapper.toDomain(entity);
 
     // Merge questions correctly (don't just overwrite)
@@ -245,6 +472,13 @@ export class TryoutRelationalRepository implements TryoutRepository {
       const updatedQuestions = [...existingQuestions];
 
       for (const pQ of payload.questions) {
+        const hasGroupField =
+          Object.prototype.hasOwnProperty.call(pQ, 'groupId') ||
+          Object.prototype.hasOwnProperty.call(pQ, 'groupKey');
+        const resolvedGroupId = hasGroupField
+          ? this.resolveQuestionGroupId(pQ as any, groupIdByKey)
+          : undefined;
+
         if (pQ.id) {
           const idx = updatedQuestions.findIndex(q => q.id === pQ.id);
           if (idx !== -1) {
@@ -252,27 +486,47 @@ export class TryoutRelationalRepository implements TryoutRepository {
             updatedQuestions[idx] = {
               ...updatedQuestions[idx],
               ...(pQ as any),
+              ...(resolvedGroupId !== undefined
+                ? { groupId: resolvedGroupId }
+                : {}),
             };
           } else {
             // New question but with an ID (unlikely but possible)
-            updatedQuestions.push(pQ as any);
+            updatedQuestions.push({
+              ...(pQ as any),
+              ...(resolvedGroupId !== undefined
+                ? { groupId: resolvedGroupId }
+                : {}),
+            } as any);
           }
         } else {
           // New question without ID
-          updatedQuestions.push(pQ as any);
+          updatedQuestions.push({
+            ...(pQ as any),
+            ...(resolvedGroupId !== undefined
+              ? { groupId: resolvedGroupId }
+              : {}),
+          } as any);
         }
       }
       domainEntity.questions = updatedQuestions;
     }
 
-    // Apply other payload fields, excluding questions and deleteQuestionIds
+    // Apply other payload fields, excluding questions/groups/deleteQuestionIds
     const otherPayload = { ...payload };
     delete (otherPayload as any).questions;
+    delete (otherPayload as any).groups;
     delete (otherPayload as any).deleteQuestionIds;
     Object.assign(domainEntity, otherPayload);
 
     const updatedPersistence = TryoutMapper.toPersistence(domainEntity);
     updatedPersistence.id = id;
+
+    // Questions and groups are persisted explicitly below. They must be
+    // removed from the payload entirely (not set to []), otherwise TypeORM
+    // treats an empty array as "detach all children" and nulls the FKs.
+    delete (updatedPersistence as any).questions;
+    delete (updatedPersistence as any).groups;
 
     // If category is provided by slug instead of UUID
     if (payload.category && payload.category.id) {
@@ -302,16 +556,130 @@ export class TryoutRelationalRepository implements TryoutRepository {
       this.tryoutRepository.create(updatedPersistence),
     );
 
-    // Reload the entity with relations (skip questions)
+    // Persist questions with their resolved group references.
+    if (payload.questions) {
+      const questionEntities = (domainEntity.questions || []).map(
+        (question, index) => {
+          const existing =
+            question.id && payload.questions
+              ? payload.questions.find(pQ => pQ.id === question.id)
+              : undefined;
+          const entityToSave = QuestionMapper.toPersistence({
+            ...(question as any),
+            ...(existing &&
+            Object.prototype.hasOwnProperty.call(existing, 'groupId')
+              ? { groupId: (question as any).groupId }
+              : {}),
+            orderNumber: question.orderNumber || index + 1,
+          });
+          entityToSave.tryout = { id: updatedEntity.id } as TryoutEntity;
+          return entityToSave;
+        },
+      );
+
+      await this.tryoutRepository.manager.save(
+        QuestionEntity,
+        questionEntities,
+      );
+    }
+
+    // Reload the entity with relations
     const finalEntity = await this.tryoutRepository.findOne({
       where: { id: updatedEntity.id },
       relations: {
         category: true,
         cover: true,
+        groups: true,
       },
     });
 
     return finalEntity ? TryoutMapper.toDomain(finalEntity) : null;
+  }
+
+  /**
+   * Upsert groups for a tryout. Existing groups missing from the payload are
+   * deleted only when they have no questions assigned.
+   * Returns a map of groupKey/groupId -> groupId.
+   */
+  private async syncGroups(
+    entity: TryoutEntity,
+    groups: TryoutGroup[],
+  ): Promise<Map<string, string>> {
+    const groupIdByKey = new Map<string, string>();
+    const existingGroups = entity.groups || [];
+    const ordered = [...groups].sort(
+      (a, b) => (a.orderNumber || 0) - (b.orderNumber || 0),
+    );
+
+    const keptIds = new Set<string>();
+
+    for (const group of ordered) {
+      if (group.id && existingGroups.some(g => g.id === group.id)) {
+        keptIds.add(group.id);
+      }
+    }
+
+    // Validate removals before writing anything so a rejected payload cannot
+    // leave a half-applied group set behind.
+    const removed = existingGroups.filter(g => !keptIds.has(g.id));
+    for (const group of removed) {
+      const used = await this.tryoutRepository.manager.count(QuestionEntity, {
+        where: { group: { id: group.id } },
+      });
+
+      if (used > 0) {
+        throw ApiException.fail('groupHasQuestions', {
+          status: `Grup "${group.label}" masih memiliki ${used} soal. Pindahkan soal tersebut ke grup lain terlebih dahulu.`,
+        });
+      }
+    }
+
+    for (let index = 0; index < ordered.length; index++) {
+      const group = ordered[index];
+      const orderNumber = group.orderNumber || index + 1;
+
+      const existing = group.id
+        ? existingGroups.find(g => g.id === group.id)
+        : undefined;
+
+      if (existing) {
+        existing.label = group.label;
+        existing.orderNumber = orderNumber;
+        existing.passingGrade = group.passingGrade;
+        // Keep the FK explicit: the relation is not eager-loaded, so saving
+        // without it would null out tryout_id.
+        existing.tryout = { id: entity.id } as TryoutEntity;
+        const saved = await this.groupRepository.save(existing);
+
+        groupIdByKey.set(saved.id, saved.id);
+        if ((group as any).key) {
+          groupIdByKey.set((group as any).key, saved.id);
+        }
+        groupIdByKey.set(String(index), saved.id);
+        continue;
+      }
+
+      const newGroup = TryoutGroupMapper.toPersistence({
+        ...group,
+        orderNumber,
+      });
+      newGroup.tryout = { id: entity.id } as TryoutEntity;
+      const saved = await this.groupRepository.save(
+        this.groupRepository.create(newGroup),
+      );
+
+      const keys = [(group as any).key, group.id].filter(
+        (k): k is string => typeof k === 'string' && k.length > 0,
+      );
+      keys.forEach(key => groupIdByKey.set(key, saved.id));
+      groupIdByKey.set(String(index), saved.id);
+    }
+
+    for (const group of removed) {
+      await this.groupRepository.remove(group);
+    }
+
+    return groupIdByKey;
   }
 
   private isUUID(id: string): boolean {
@@ -333,6 +701,7 @@ export class TryoutRelationalRepository implements TryoutRepository {
       .createQueryBuilder('tryouts')
       .leftJoinAndSelect('tryouts.category', 'category')
       .leftJoinAndSelect('tryouts.cover', 'cover')
+      .leftJoinAndSelect('tryouts.groups', 'groups')
       .addSelect(
         subQuery =>
           subQuery

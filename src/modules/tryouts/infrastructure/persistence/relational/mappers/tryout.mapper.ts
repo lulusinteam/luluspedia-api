@@ -4,7 +4,10 @@ import { FileMapper } from '../../../../../files/infrastructure/persistence/rela
 import { QuestionMapper } from '../../../../../questions/infrastructure/persistence/relational/mappers/question.mapper';
 import { Tryout } from '../../../../domain/tryout';
 import { TryoutEntity } from '../entities/tryout.entity';
+import { TryoutGroupMapper } from './tryout-group.mapper';
 import { CategoryEntity } from '../../../../../categories/infrastructure/persistence/relational/entities/category.entity';
+
+export { TryoutGroupMapper };
 
 export class TryoutMapper {
   static toDomain(raw: TryoutEntity): Tryout {
@@ -38,6 +41,12 @@ export class TryoutMapper {
       domainEntity.cover = FileMapper.toDomain(raw.cover);
     } else {
       domainEntity.cover = null;
+    }
+
+    if (raw.groups && Array.isArray(raw.groups)) {
+      domainEntity.groups = raw.groups
+        .map(group => TryoutGroupMapper.toDomain(group))
+        .sort((a, b) => (a.orderNumber || 0) - (b.orderNumber || 0));
     }
 
     if (raw.questions && Array.isArray(raw.questions)) {
@@ -115,6 +124,15 @@ export class TryoutMapper {
           persistenceQuestion.orderNumber = question.orderNumber || index + 1;
           return persistenceQuestion;
         },
+      );
+    }
+
+    if (domainEntity.groups) {
+      persistenceEntity.groups = domainEntity.groups.map((group, index) =>
+        TryoutGroupMapper.toPersistence({
+          ...group,
+          orderNumber: group.orderNumber || index + 1,
+        }),
       );
     }
 

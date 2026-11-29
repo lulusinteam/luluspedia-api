@@ -8,6 +8,12 @@ export class UserTryoutResultQuestionDto {
   @ApiProperty()
   orderNumber: number;
 
+  @ApiProperty({ required: false, nullable: true })
+  groupId?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  groupLabel?: string | null;
+
   @ApiProperty()
   content: string;
 
@@ -42,6 +48,26 @@ export class UserTryoutResultQuestionDto {
   }[];
 }
 
+export class UserTryoutResultGroupDto {
+  @ApiProperty({ required: false, nullable: true })
+  id?: string | null;
+
+  @ApiProperty()
+  label: string;
+
+  @ApiProperty()
+  orderNumber: number;
+
+  @ApiProperty({ required: false, nullable: true })
+  passingGrade: number | null;
+
+  @ApiProperty()
+  score: number;
+
+  @ApiProperty()
+  isPassed: boolean;
+}
+
 export class UserTryoutResultResponseDto {
   @ApiProperty()
   id: string;
@@ -66,6 +92,9 @@ export class UserTryoutResultResponseDto {
 
   @ApiProperty({ enum: UserTryoutStatusEnum })
   status: UserTryoutStatusEnum;
+
+  @ApiProperty({ type: () => UserTryoutResultGroupDto, isArray: true })
+  groups: UserTryoutResultGroupDto[];
 
   @ApiProperty({ type: () => UserTryoutResultQuestionDto, isArray: true })
   questions: UserTryoutResultQuestionDto[];

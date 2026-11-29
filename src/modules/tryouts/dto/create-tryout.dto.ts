@@ -16,6 +16,7 @@ import { CategoryDto } from '../../categories/dto/category.dto';
 import { FileDto } from '../../files/dto/file.dto';
 import { TryoutStatusEnum } from '../tryouts.enum';
 import { CreateQuestionDto } from '../../questions/dto/create-question.dto';
+import { TryoutGroupDto } from './tryout-group.dto';
 import { Type } from 'class-transformer';
 
 export class CreateTryoutDto {
@@ -103,4 +104,15 @@ export class CreateTryoutDto {
   @ValidateNested({ each: true })
   @Type(() => CreateQuestionDto)
   questions: CreateQuestionDto[];
+
+  @ApiProperty({
+    type: () => TryoutGroupDto,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TryoutGroupDto)
+  groups?: TryoutGroupDto[];
 }

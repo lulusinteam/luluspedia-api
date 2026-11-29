@@ -13,6 +13,7 @@ import { EntityRelationalHelper } from '../../../../../../utils/relational-entit
 import { CategoryEntity } from '../../../../../categories/infrastructure/persistence/relational/entities/category.entity';
 import { FileEntity } from '../../../../../files/infrastructure/persistence/relational/entities/file.entity';
 import { QuestionEntity } from '../../../../../questions/infrastructure/persistence/relational/entities/question.entity';
+import { TryoutGroupEntity } from './tryout-group.entity';
 import { TryoutStatusEnum } from '../../../../tryouts.enum';
 
 @Entity({
@@ -26,6 +27,11 @@ export class TryoutEntity extends EntityRelationalHelper {
     cascade: true,
   })
   questions: QuestionEntity[];
+
+  @OneToMany(() => TryoutGroupEntity, group => group.tryout, {
+    cascade: true,
+  })
+  groups: TryoutGroupEntity[];
 
   @Column({ type: String })
   title: string;

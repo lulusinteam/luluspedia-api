@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Tryout } from '../../tryouts/domain/tryout';
+import { TryoutGroup } from '../../tryouts/domain/tryout-group';
 import { FileType } from '../../files/domain/file';
 import { DifficultyEnum, ScoringTypeEnum } from '../questions.enum';
 import { Option } from '../../options/domain/option';
@@ -12,6 +13,12 @@ export class Question {
 
   @ApiProperty({ type: () => Tryout, required: false })
   tryout?: Tryout;
+
+  @ApiProperty({ type: () => TryoutGroup, required: false, nullable: true })
+  group?: TryoutGroup | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  groupId?: string | null;
 
   @ApiProperty({ type: () => Option, isArray: true, required: false })
   options?: Option[];

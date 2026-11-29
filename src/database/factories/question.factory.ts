@@ -1,6 +1,9 @@
 import { faker } from '@faker-js/faker';
 import { QuestionEntity } from '../../modules/questions/infrastructure/persistence/relational/entities/question.entity';
-import { DifficultyEnum } from '../../modules/questions/questions.enum';
+import {
+  DifficultyEnum,
+  ScoringTypeEnum,
+} from '../../modules/questions/questions.enum';
 
 export const createQuestionFactory = (
   overrides?: Partial<QuestionEntity>,
@@ -8,6 +11,8 @@ export const createQuestionFactory = (
   return {
     content: faker.lorem.paragraphs({ min: 1, max: 3 }),
     difficulty: faker.helpers.objectValue(DifficultyEnum),
+    scoringType: ScoringTypeEnum.point,
+    correctPoint: 5,
     orderNumber: 1,
     createdAt: new Date(),
     updatedAt: new Date(),

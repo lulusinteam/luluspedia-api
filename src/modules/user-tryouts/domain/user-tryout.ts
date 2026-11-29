@@ -9,6 +9,20 @@ export enum UserTryoutStatusEnum {
   abandoned = 'abandoned',
 }
 
+export class GroupSnapshot {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  label: string;
+
+  @ApiProperty()
+  orderNumber: number;
+
+  @ApiProperty()
+  passingGrade: number;
+}
+
 export class UserTryout {
   @ApiProperty({
     type: String,
@@ -54,4 +68,7 @@ export class UserTryout {
 
   @ApiProperty({ type: [String], nullable: true })
   questionOrder?: string[] | null;
+
+  @ApiProperty({ type: () => GroupSnapshot, isArray: true, nullable: true })
+  groupSnapshot?: GroupSnapshot[] | null;
 }

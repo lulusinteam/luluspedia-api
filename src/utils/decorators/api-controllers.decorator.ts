@@ -6,6 +6,21 @@ import { RoleEnum } from '../../modules/roles/roles.enum';
 import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from '../../modules/roles/roles.guard';
 
+const isAdminProcess = (): boolean =>
+  (process.argv[1] ?? '').includes('main-admin');
+
+/**
+ * Port proses yang sedang berjalan.
+ * Proses admin (main-admin) listen di ADMIN_PORT, proses utama di APP_PORT.
+ * Tanpa ini, proses admin membaca APP_PORT (port user) sehingga semua rute
+ * admin dianggap tidak cocok dan dijadikan 'unmatchable.local' (404).
+ */
+const getProcessPort = (): string | undefined => {
+  const adminPort = process.env.ADMIN_PORT?.trim();
+  const appPort = process.env.APP_PORT?.trim();
+  return isAdminProcess() ? (adminPort ?? appPort) : (appPort ?? adminPort);
+};
+
 // Helper untuk menentukan apakah rute harus aktif berdasarkan Port atau Domain
 const getHostConstraint = (envVar: string) => {
   const domain = process.env[envVar];
@@ -19,7 +34,7 @@ const getHostConstraint = (envVar: string) => {
     return cleanedDomain.replace(/:/g, '\\:');
   }
 
-  const currentAppPort = process.env.APP_PORT?.trim();
+  const currentAppPort = getProcessPort();
   const domainPort = cleanedDomain.split(':')[1]?.trim();
 
   /**

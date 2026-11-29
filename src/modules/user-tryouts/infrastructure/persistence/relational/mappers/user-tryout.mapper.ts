@@ -6,8 +6,13 @@ import {
 import {
   UserTryoutResultResponseDto,
   UserTryoutResultQuestionDto,
+  UserTryoutResultGroupDto,
 } from '../../../../dto/user-tryout-result-response.dto';
 import { UserTryout } from '../../../../domain/user-tryout';
+import {
+  computeGroupScores,
+  computeIsPassed,
+} from '../../../../domain/tryout-scoring';
 import { UserTryoutEntity } from '../entities/user-tryout.entity';
 import { UserMapper } from '../../../../../users/infrastructure/persistence/relational/mappers/user.mapper';
 import { TryoutMapper } from '../../../../../tryouts/infrastructure/persistence/relational/mappers/tryout.mapper';
@@ -33,6 +38,7 @@ export class UserTryoutMapper {
     domain.updatedAt = raw.updatedAt;
     domain.deletedAt = raw.deletedAt;
     domain.questionOrder = raw.questionOrder;
+    domain.groupSnapshot = raw.groupSnapshot;
 
     if (raw.userAnswers) {
       domain.answers = raw.userAnswers.map(ans =>
@@ -42,7 +48,27 @@ export class UserTryoutMapper {
 
     // Derived fields/Status Lulus
     if (raw.tryout) {
-      domain.isPassed = raw.totalScore >= raw.tryout.passScore;
+      const groupSnapshot =
+        domain.groupSnapshot ??
+        (raw.tryout.groups && raw.tryout.groups.length > 0
+          ? raw.tryout.groups
+              .slice()
+              .sort((a, b) => (a.orderNumber || 0) - (b.orderNumber || 0))
+              .map(group => ({
+                id: group.id,
+                label: group.label,
+                orderNumber: group.orderNumber,
+                passingGrade: group.passingGrade,
+              }))
+          : null);
+
+      domain.groupSnapshot = groupSnapshot;
+      domain.isPassed = computeIsPassed({
+        answers: domain.answers ?? [],
+        groupSnapshot,
+        totalScore: raw.totalScore,
+        passScore: raw.tryout.passScore,
+      });
     }
 
     return domain;
@@ -67,6 +93,7 @@ export class UserTryoutMapper {
     entity.updatedAt = domain.updatedAt;
     entity.deletedAt = domain.deletedAt;
     entity.questionOrder = domain.questionOrder || null;
+    entity.groupSnapshot = domain.groupSnapshot || null;
 
     return entity;
   }
@@ -82,6 +109,13 @@ export class UserTryoutMapper {
     dto.tryoutId = domain.tryout?.id ?? '';
     dto.tryoutTitle = domain.tryout?.title ?? '';
     dto.status = domain.status;
+
+    dto.groups = (domain.groupSnapshot ?? []).map(group => ({
+      id: group.id,
+      label: group.label,
+      orderNumber: group.orderNumber,
+      passingGrade: group.passingGrade,
+    }));
 
     // Calculate actual elapsed time in seconds
     if (domain.startTime) {
@@ -132,6 +166,11 @@ export class UserTryoutMapper {
         questionDto.scoringType = q.scoringType || 'point';
         questionDto.selectedOptionId = qId ? answerMap.get(qId) || null : null;
 
+        const group = q.group ?? null;
+        questionDto.groupId = q.groupId ?? group?.id ?? null;
+        questionDto.groupLabel = group?.label ?? null;
+        questionDto.groupOrderNumber = group?.orderNumber ?? null;
+
         if (q.options) {
           questionDto.options = q.options.map((opt: any) => {
             const optDto = new UserTryoutOptionResponseDto();
@@ -158,6 +197,20 @@ export class UserTryoutMapper {
     dto.endTime = domain.endTime;
     dto.status = domain.status;
     dto.tryoutTitle = domain.tryout?.title ?? '';
+
+    dto.groups = computeGroupScores({
+      answers: domain.answers ?? [],
+      groupSnapshot: domain.groupSnapshot,
+    }).map(group => {
+      const groupDto = new UserTryoutResultGroupDto();
+      groupDto.id = group.id;
+      groupDto.label = group.label;
+      groupDto.orderNumber = group.orderNumber;
+      groupDto.passingGrade = group.passingGrade;
+      groupDto.score = group.score;
+      groupDto.isPassed = group.isPassed;
+      return groupDto;
+    });
 
     // Calculate elapsed time in seconds
     if (domain.endTime && domain.startTime) {
@@ -224,6 +277,8 @@ export class UserTryoutMapper {
             ? getFileUrl(qSnapshot.explanationImage?.path)
             : getFileUrl(q.explanationImage?.path);
           qDto.scoringType = qSnapshot?.scoringType || q.scoringType;
+          qDto.groupId = qSnapshot?.groupId ?? q.groupId ?? q.group?.id ?? null;
+          qDto.groupLabel = qSnapshot?.groupLabel ?? q.group?.label ?? null;
 
           qDto.selectedOptionId =
             optSnapshot?.id || userAns?.option?.id || null;
@@ -281,6 +336,8 @@ export class UserTryoutMapper {
             qDto.explanation = qSnap.explanation;
             qDto.explanationImage = getFileUrl(qSnap.explanationImage?.path);
             qDto.scoringType = qSnap.scoringType;
+            qDto.groupId = qSnap.groupId ?? null;
+            qDto.groupLabel = qSnap.groupLabel ?? null;
             qDto.selectedOptionId = optSnap?.id || null;
 
             const isCorrect = ans.isCorrectSnapshot;

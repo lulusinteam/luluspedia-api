@@ -79,6 +79,20 @@ Enum scoring_type_enum {
   weight
 }
 
+Table tryout_groups {
+  id uuid [primary key]
+  tryout_id uuid [note: 'Reference to tryouts']
+  label varchar
+  order_number integer [note: 'Urutan blok grup']
+  passing_grade integer [note: 'Batas lulus per grup']
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (tryout_id, order_number)
+  }
+}
+
 Enum difficulty_enum {
   easy
   medium
@@ -88,6 +102,7 @@ Enum difficulty_enum {
 Table questions {
   id uuid [primary key]
   tryout_id uuid [note: 'Reference to tryouts']
+  group_id uuid [note: 'Nullable reference to tryout_groups']
   order_number integer [note: 'Sequence of the question, starts from 1']
   content text
   image_id uuid [note: 'Optional reference to files, nullable']
@@ -129,6 +144,7 @@ Table user_tryouts {
   total_score integer [default: 0]
   status user_tryout_status_enum [default: 'in_progress']
   question_order jsonb [note: 'Persisted sequence of randomized question IDs']
+  group_snapshot jsonb [note: 'Snapshot grup saat attempt dimulai: [{id,label,orderNumber,passingGrade}]']
   created_at timestamp
   updated_at timestamp
   deleted_at timestamp
@@ -153,7 +169,9 @@ Ref: users.status_id > statuses.id
 Ref: sessions.user_id > users.id
 Ref: tryouts.category_id > categories.id
 Ref: tryouts.cover_id > files.id
+Ref: tryout_groups.tryout_id > tryouts.id
 Ref: questions.tryout_id > tryouts.id
+Ref: questions.group_id > tryout_groups.id
 Ref: questions.image_id > files.id
 Ref: options.question_id > questions.id
 Ref: options.image_id > files.id

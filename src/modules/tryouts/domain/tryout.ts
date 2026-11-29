@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Category } from '../../categories/domain/category';
 import { FileType } from '../../files/domain/file';
 import { Question } from '../../questions/domain/question';
+import { TryoutGroup } from './tryout-group';
 
 export class Tryout {
   @ApiProperty({
@@ -53,6 +54,9 @@ export class Tryout {
 
   @ApiProperty({ type: () => Question, isArray: true, required: false })
   questions?: Question[];
+
+  @ApiProperty({ type: () => TryoutGroup, isArray: true, required: false })
+  groups?: TryoutGroup[];
 
   @ApiProperty({ type: String, isArray: true, required: false })
   deleteQuestionIds?: string[];

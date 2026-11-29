@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { CategoryDto } from '../../categories/dto/category.dto';
 import { CreateQuestionDto } from '../../questions/dto/create-question.dto';
+import { TryoutGroupDto } from './tryout-group.dto';
 import { Type } from 'class-transformer';
 
 export class UpdateTryoutDto extends PartialType(CreateTryoutDto) {
@@ -38,4 +39,15 @@ export class UpdateTryoutDto extends PartialType(CreateTryoutDto) {
   @IsArray()
   @IsString({ each: true })
   deleteQuestionIds?: string[];
+
+  @ApiProperty({
+    type: () => TryoutGroupDto,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TryoutGroupDto)
+  groups?: TryoutGroupDto[];
 }

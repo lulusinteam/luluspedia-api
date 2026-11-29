@@ -26,6 +26,16 @@ export class CreateQuestionDto {
   @IsOptional()
   tryout?: Tryout;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  groupId?: string | null;
+
+  @ApiProperty({ type: String, required: false })
+  @IsOptional()
+  @IsString()
+  groupKey?: string;
+
   @ApiProperty({ required: false, default: 1 })
   @IsOptional()
   @IsNumber()

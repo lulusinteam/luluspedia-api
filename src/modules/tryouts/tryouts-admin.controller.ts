@@ -8,7 +8,6 @@ import {
   Query,
   HttpStatus,
   HttpCode,
-  Request,
 } from '@nestjs/common';
 import { ApiParam, ApiOperation } from '@nestjs/swagger';
 
@@ -85,11 +84,8 @@ export class TryoutsAdminController {
     type: String,
     required: true,
   })
-  findOne(
-    @Param('id') id: Tryout['id'],
-    @Request() request,
-  ): Promise<NullableType<Tryout>> {
-    return this.tryoutsService.findOneUser(id, request.user?.id);
+  findOne(@Param('id') id: Tryout['id']): Promise<NullableType<Tryout>> {
+    return this.tryoutsService.findOne(id);
   }
 
   @ApiJSendPaginatedResponse(Question)

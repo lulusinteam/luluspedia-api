@@ -13,6 +13,7 @@ import { User } from '../users/domain/user';
 import { Tryout } from '../tryouts/domain/tryout';
 import { TryoutsService } from '../tryouts/tryouts.service';
 import { UserAnswer } from './domain/user-answer';
+import { getQuestionEarned } from './domain/tryout-scoring';
 
 import { NotificationsService } from '../notifications/services/notifications.service';
 
@@ -42,11 +43,41 @@ export class UserTryoutsService {
     }
 
     let questionOrder: string[] | null = null;
+    const groups = [...(tryout.groups ?? [])].sort(
+      (a, b) => (a.orderNumber || 0) - (b.orderNumber || 0),
+    );
+
     if (tryout.shuffleOptions && tryout.questions) {
-      questionOrder = tryout.questions
-        .map(q => q.id)
-        .sort(() => Math.random() - 0.5);
+      if (groups.length > 0) {
+        // Shuffle inside each group only, group blocks stay in order.
+        questionOrder = groups.flatMap(group =>
+          tryout
+            .questions!.filter(q => q.groupId === group.id)
+            .map(q => q.id)
+            .sort(() => Math.random() - 0.5),
+        );
+
+        // Questions without a group go at the end.
+        const grouped = new Set(questionOrder);
+        questionOrder.push(
+          ...tryout.questions.filter(q => !grouped.has(q.id)).map(q => q.id),
+        );
+      } else {
+        questionOrder = tryout.questions
+          .map(q => q.id)
+          .sort(() => Math.random() - 0.5);
+      }
     }
+
+    const groupSnapshot =
+      groups.length > 0
+        ? groups.map(group => ({
+            id: group.id,
+            label: group.label,
+            orderNumber: group.orderNumber,
+            passingGrade: group.passingGrade,
+          }))
+        : null;
 
     return this.userTryoutRepository.create({
       user: { id: userId } as User,
@@ -56,6 +87,7 @@ export class UserTryoutsService {
       totalScore: 0,
       status: UserTryoutStatusEnum.inProgress,
       questionOrder,
+      groupSnapshot,
     });
   }
 
@@ -120,6 +152,8 @@ export class UserTryoutsService {
       correctPoint: question.correctPoint,
       explanation: question.explanation,
       explanationImage: question.explanationImage,
+      groupId: question.groupId ?? question.group?.id ?? null,
+      groupLabel: question.group?.label ?? null,
       options: question.options?.map(opt => ({
         id: opt.id,
         content: opt.content,
@@ -230,36 +264,10 @@ export class UserTryoutsService {
    * Calculate total earned points.
    */
   private calculateScore(answers: UserAnswer[]): number {
-    let totalEarned = 0;
-
-    // Calculate Total Earned Score
-    for (const ans of answers) {
-      // Use snapshot data if available for stability, fallback to current entity relations
-      const scoringType =
-        ans.questionSnapshot?.scoringType || ans.question?.scoringType;
-      const isCorrect =
-        ans.isCorrectSnapshot !== undefined
-          ? ans.isCorrectSnapshot
-          : ans.option?.isCorrect;
-      const weight =
-        ans.weightSnapshot !== undefined
-          ? ans.weightSnapshot
-          : ans.option?.weight || 0;
-      const correctPoint =
-        ans.pointsSnapshot !== undefined
-          ? ans.pointsSnapshot
-          : ans.question?.correctPoint || 0;
-
-      if (scoringType === 'weight') {
-        totalEarned += weight;
-      } else {
-        if (isCorrect) {
-          totalEarned += correctPoint;
-        }
-      }
-    }
-
-    return totalEarned;
+    return answers.reduce(
+      (total, answer) => total + getQuestionEarned(answer),
+      0,
+    );
   }
 
   async findAllMyAttempts({

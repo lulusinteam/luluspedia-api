@@ -12,6 +12,7 @@ import {
 import { OptionEntity } from '../../../../../options/infrastructure/persistence/relational/entities/option.entity';
 import { EntityRelationalHelper } from '../../../../../../utils/relational-entity-helper';
 import { TryoutEntity } from '../../../../../tryouts/infrastructure/persistence/relational/entities/tryout.entity';
+import { TryoutGroupEntity } from '../../../../../tryouts/infrastructure/persistence/relational/entities/tryout-group.entity';
 import { FileEntity } from '../../../../../files/infrastructure/persistence/relational/entities/file.entity';
 import { DifficultyEnum, ScoringTypeEnum } from '../../../../questions.enum';
 
@@ -30,6 +31,10 @@ export class QuestionEntity extends EntityRelationalHelper {
   @ManyToOne(() => TryoutEntity)
   @JoinColumn({ name: 'tryout_id' })
   tryout: TryoutEntity;
+
+  @ManyToOne(() => TryoutGroupEntity, { nullable: true })
+  @JoinColumn({ name: 'group_id' })
+  group: TryoutGroupEntity | null;
 
   @Column({ type: 'int', name: 'order_number', default: 1 })
   orderNumber: number;

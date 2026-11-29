@@ -56,6 +56,16 @@ export class UserTryoutEntity extends EntityRelationalHelper {
   @Column({ type: 'jsonb', name: 'question_order', nullable: true })
   questionOrder: string[] | null;
 
+  @Column({ type: 'jsonb', name: 'group_snapshot', nullable: true })
+  groupSnapshot:
+    | {
+        id: string;
+        label: string;
+        orderNumber: number;
+        passingGrade: number;
+      }[]
+    | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
