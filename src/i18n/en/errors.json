@@ -23,5 +23,16 @@
   "invalidUser": "Invalid user or inactive status",
   "activeAttemptExists": "You still have an in-progress tryout. Please finish it first.",
   "attemptNotFound": "Tryout session not found",
-  "attemptAlreadyFinished": "Tryout session has already been completed or expired"
+  "attemptAlreadyFinished": "Tryout session has already been completed or expired",
+  "otpInvalid": "Incorrect code.",
+  "otpExpired": "The code has expired. Request a new one.",
+  "otpAttemptsExceeded": "Too many attempts. Request a new code.",
+  "otpCooldown": "Please wait before requesting another code.",
+  "otpQuotaExceeded": "Too many code requests. Try again in 15 minutes.",
+  "otpLocked": "Too many failed attempts. Try again tomorrow.",
+  "adminNotFound": "This email is not registered as an admin.",
+  "mailSendFailed": "Failed to send email. Please try again shortly.",
+  "tooManyRequests": "Too many requests. Try again later.",
+  "unavailable": "Service unavailable. Try again later.",
+  "importConflict": "User data changed during import. Re-check the file and import again."
 }

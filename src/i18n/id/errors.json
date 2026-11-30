@@ -23,5 +23,16 @@
   "invalidUser": "Pengguna tidak valid atau status tidak aktif",
   "activeAttemptExists": "Anda masih memiliki pengerjaan yang sedang berjalan. Harap selesaikan terlebih dahulu.",
   "attemptNotFound": "Sesi pengerjaan tidak ditemukan",
-  "attemptAlreadyFinished": "Sesi pengerjaan sudah selesai atau waktu sudah habis"
+  "attemptAlreadyFinished": "Sesi pengerjaan sudah selesai atau waktu sudah habis",
+  "otpInvalid": "Kode salah.",
+  "otpExpired": "Kode sudah kedaluwarsa. Kirim ulang kode.",
+  "otpAttemptsExceeded": "Terlalu banyak percobaan. Kirim ulang kode baru.",
+  "otpCooldown": "Tunggu sebentar sebelum mengirim ulang kode.",
+  "otpQuotaExceeded": "Terlalu banyak permintaan kode. Coba lagi dalam 15 menit.",
+  "otpLocked": "Terlalu banyak percobaan gagal. Coba lagi besok.",
+  "adminNotFound": "Email ini tidak terdaftar sebagai admin.",
+  "mailSendFailed": "Email gagal dikirim. Coba lagi sebentar lagi.",
+  "tooManyRequests": "Terlalu banyak permintaan. Coba lagi nanti.",
+  "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",
+  "importConflict": "Data user berubah saat import. Cek ulang file lalu import lagi."
 }

@@ -15,88 +15,32 @@ export class MailService {
     private readonly configService: ConfigService<AllConfigType>,
   ) {}
 
-  async userSignUp(mailData: MailData<{ hash: string }>): Promise<void> {
-    const i18n = I18nContext.current();
-    let emailConfirmTitle: MaybeType<string>;
-    let text1: MaybeType<string>;
-    let text2: MaybeType<string>;
-    let text3: MaybeType<string>;
-
-    if (i18n) {
-      [emailConfirmTitle, text1, text2, text3] = await Promise.all([
-        i18n.t('common.confirmEmail'),
-        i18n.t('confirm-email.text1'),
-        i18n.t('confirm-email.text2'),
-        i18n.t('confirm-email.text3'),
-      ]);
-    }
-
-    const url = new URL(
-      this.configService.getOrThrow('app.frontendDomain', {
-        infer: true,
-      }) + '/auth/confirm-email',
-    );
-    url.searchParams.set('hash', mailData.data.hash);
-
-    await this.mailerService.sendMail({
-      to: mailData.to,
-      subject: emailConfirmTitle,
-      text: `${url.toString()} ${emailConfirmTitle}`,
-      templatePath: path.join(
-        this.configService.getOrThrow('app.workingDirectory', {
-          infer: true,
-        }),
-        'src',
-        'modules',
-        'mail',
-        'mail-templates',
-        'activation.hbs',
-      ),
-      context: {
-        title: emailConfirmTitle,
-        url: url.toString(),
-        actionTitle: emailConfirmTitle,
-        app_name: this.configService.get('app.name', { infer: true }),
-        year: new Date().getFullYear(),
-        text1,
-        text2,
-        text3,
-      },
-    });
-  }
-
-  async forgotPassword(
-    mailData: MailData<{ hash: string; tokenExpires: number }>,
+  async sendOtp(
+    mailData: MailData<{
+      code: string;
+      expiresAt: Date;
+      expiresInMinutes: number;
+      isAdmin: boolean;
+    }>,
   ): Promise<void> {
-    const i18n = I18nContext.current();
-    let resetPasswordTitle: MaybeType<string>;
-    let text1: MaybeType<string>;
-    let text2: MaybeType<string>;
-    let text3: MaybeType<string>;
-    let text4: MaybeType<string>;
-
-    if (i18n) {
-      [resetPasswordTitle, text1, text2, text3, text4] = await Promise.all([
-        i18n.t('common.resetPassword'),
-        i18n.t('reset-password.text1'),
-        i18n.t('reset-password.text2'),
-        i18n.t('reset-password.text3'),
-        i18n.t('reset-password.text4'),
-      ]);
-    }
-
-    const url = new URL(
-      this.configService.getOrThrow('app.frontendDomain', {
-        infer: true,
-      }) + '/auth/reset-password',
-    );
-    url.searchParams.set('hash', mailData.data.hash);
-    url.searchParams.set('expires', mailData.data.tokenExpires.toString());
+    const appName = this.configService.get('app.name', { infer: true });
+    const { code, expiresAt, expiresInMinutes, isAdmin } = mailData.data;
+    const expiresAtTime = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Asia/Jakarta',
+    }).format(expiresAt);
 
     await this.mailerService.sendMail({
       to: mailData.to,
-      subject: resetPasswordTitle,
-      text: `${url.toString()} ${resetPasswordTitle}`,
+      subject: `${code} adalah kode masuk ${appName}`,
+      text: [
+        `Kode verifikasi ${appName} kamu: ${code}`,
+        `Berlaku ${expiresInMinutes} menit, sampai pukul ${expiresAtTime} WIB.`,
+        '',
+        'Jangan bagikan kode ini ke siapa pun. Kalau kamu tidak sedang masuk, abaikan email ini.',
+      ].join('\n'),
       templatePath: path.join(
         this.configService.getOrThrow('app.workingDirectory', {
           infer: true,
@@ -105,20 +49,15 @@ export class MailService {
         'modules',
         'mail',
         'mail-templates',
-        'reset-password.hbs',
+        'otp.hbs',
       ),
       context: {
-        title: resetPasswordTitle,
-        url: url.toString(),
-        actionTitle: resetPasswordTitle,
-        app_name: this.configService.get('app.name', {
-          infer: true,
-        }),
+        app_name: appName,
         year: new Date().getFullYear(),
-        text1,
-        text2,
-        text3,
-        text4,
+        code,
+        expiresInMinutes,
+        expiresAtTime,
+        isAdmin,
       },
     });
   }

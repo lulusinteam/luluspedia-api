@@ -30,13 +30,6 @@ export class UsersService {
     // Do not remove comment below.
     // <creating-property />
 
-    let password: string | undefined = undefined;
-
-    if (createUserDto.password) {
-      const salt = await bcrypt.genSalt();
-      password = await bcrypt.hash(createUserDto.password, salt);
-    }
-
     let email: string | null = null;
 
     if (createUserDto.email) {
@@ -94,7 +87,6 @@ export class UsersService {
       firstName: createUserDto.firstName,
       lastName: createUserDto.lastName,
       email: email,
-      password: password,
       photo: photo,
       role: role,
       status: status,

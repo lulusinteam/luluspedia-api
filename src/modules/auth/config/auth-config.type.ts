@@ -9,4 +9,10 @@ export type AuthConfig = {
   forgotExpires?: ms.StringValue;
   confirmEmailSecret?: string;
   confirmEmailExpires?: ms.StringValue;
+  otpExpires: ms.StringValue;
+  otpResendCooldown: ms.StringValue;
+  otpMaxAttempts: number;
+  otpWindow: ms.StringValue;
+  otpWindowMax: number;
+  otpDailyFailMax: number;
 };

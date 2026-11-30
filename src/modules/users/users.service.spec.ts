@@ -61,10 +61,9 @@ describe('UsersService', () => {
   });
 
   describe('create', () => {
-    it('should create user with hashed password and normalized relations', async () => {
+    it('should create user without password and with normalized relations', async () => {
       const dto = {
         email: 'user@example.com',
-        password: 'secret',
         firstName: 'John',
         lastName: 'Doe',
         role: { id: RoleEnum.user },
@@ -87,11 +86,13 @@ describe('UsersService', () => {
       expect(userRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           email: dto.email,
-          password: 'hashed-secret',
           role: { id: dto.role.id },
           status: { id: dto.status.id },
           provider: AuthProvidersEnum.email,
         }),
+      );
+      expect(userRepository.create.mock.calls[0][0]).not.toHaveProperty(
+        'password',
       );
       expect(notificationsService.notifyUserRegistered).toHaveBeenCalled();
       expect(result).toEqual(createdUser);

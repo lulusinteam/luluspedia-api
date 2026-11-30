@@ -5,11 +5,13 @@ import crypto from 'crypto';
 import { randomStringGenerator } from '@nestjs/common/utils/random-string-generator.util';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
-import { AuthEmailLoginDto } from './dto/auth-email-login.dto';
+import { AuthOtpRequestDto } from './dto/auth-otp-request.dto';
+import { AuthOtpVerifyDto } from './dto/auth-otp-verify.dto';
+import { AuthOtpRequestResponseDto } from './dto/auth-otp-request-response.dto';
+import { OtpService } from './otp/otp.service';
 import { AuthUpdateDto } from './dto/auth-update.dto';
 import { AuthProvidersEnum } from './auth-providers.enum';
 import { SocialInterface } from '../social/interfaces/social.interface';
-import { AuthRegisterLoginDto } from './dto/auth-register-login.dto';
 import { NullableType } from '../../utils/types/nullable.type';
 import { LoginResponseDto } from './dto/login-response.dto';
 import { ConfigService } from '@nestjs/config';
@@ -23,8 +25,6 @@ import { Session } from '../session/domain/session';
 import { SessionService } from '../session/session.service';
 import { StatusEnum } from '../statuses/statuses.enum';
 import { User } from '../users/domain/user';
-import { Role } from '../roles/domain/role';
-import { Status } from '../statuses/domain/status';
 
 import { NotificationsService } from '../notifications/services/notifications.service';
 
@@ -37,67 +37,74 @@ export class AuthService {
     private mailService: MailService,
     private configService: ConfigService<AllConfigType>,
     private notificationsService: NotificationsService,
+    private otpService: OtpService,
   ) {}
 
-  async validateLogin(
-    loginDto: AuthEmailLoginDto,
-    allowedRole: RoleEnum,
+  async requestOtp(
+    dto: AuthOtpRequestDto,
+    scope: RoleEnum,
+  ): Promise<AuthOtpRequestResponseDto> {
+    const user = await this.usersService.findByEmail(dto.email);
+    this.assertScope(user, scope);
+
+    return this.otpService.request(dto.email, {
+      isAdmin: scope === RoleEnum.admin,
+    });
+  }
+
+  async verifyOtp(
+    dto: AuthOtpVerifyDto,
+    scope: RoleEnum,
   ): Promise<LoginResponseDto> {
-    const user = await this.usersService.findByEmail(loginDto.email);
+    let user = await this.usersService.findByEmail(dto.email);
+    this.assertScope(user, scope);
+
+    await this.otpService.verify(dto.email, dto.code);
 
     if (!user) {
-      throw ApiException.unauthorized('userNotFound', {
-        email: 'userNotFound',
+      // Hanya domain user yang sampai sini; admin tanpa akun ditolak di assertScope.
+      const created = await this.usersService.create({
+        email: dto.email,
+        firstName: null,
+        lastName: null,
+        provider: AuthProvidersEnum.email,
+        role: { id: RoleEnum.user },
       });
+      user = await this.usersService.findById(created.id);
     }
 
-    if (user.provider !== AuthProvidersEnum.email) {
-      throw ApiException.unauthorized(
-        `Login via ${user.provider} is required`,
-        {
-          email: `needLoginViaProvider:${user.provider}`,
-        },
-      );
+    if (!user) {
+      throw ApiException.validation({ email: 'userNotFound' });
     }
 
-    if (!user.password) {
-      throw ApiException.unauthorized('incorrectPassword', {
-        password: 'incorrectPassword',
-      });
+    const loginResponse = await this.createLoginSession(user);
+
+    return {
+      ...loginResponse,
+      isNewUser: !user.firstName,
+    };
+  }
+
+  /**
+   * Domain admin hanya untuk akun admin yang sudah ada; domain user menolak
+   * akun admin. Email belum terdaftar di domain user = pendaftaran.
+   */
+  private assertScope(user: NullableType<User>, scope: RoleEnum): void {
+    const roleId = user?.role?.id?.toString();
+
+    if (scope === RoleEnum.admin) {
+      if (!user || roleId !== RoleEnum.admin.toString()) {
+        throw ApiException.validation({ email: 'adminNotFound' });
+      }
+      return;
     }
 
-    const isValidPassword = await bcrypt.compare(
-      loginDto.password,
-      user.password,
-    );
-
-    if (!isValidPassword) {
-      throw ApiException.unauthorized('incorrectPassword', {
-        password: 'incorrectPassword',
-      });
+    if (user && roleId === RoleEnum.admin.toString()) {
+      throw ApiException.validation({ email: 'forbiddenRole' });
     }
+  }
 
-    const userRoleId = (user.role as Role)?.id ?? user.role?.id;
-    console.log('--- DEBUG LOGIN ---');
-    console.log('User Email:', loginDto.email);
-    console.log('User Role ID (DB):', userRoleId);
-    console.log('Allowed Role ID (Param):', allowedRole);
-    console.log('Match?', userRoleId === allowedRole);
-    console.log('-------------------');
-
-    if (userRoleId !== allowedRole) {
-      throw ApiException.forbidden('forbiddenRole', {
-        role: 'forbiddenRole',
-      });
-    }
-
-    const userStatusId = (user.status as Status)?.id ?? user.status?.id;
-    if (userStatusId !== StatusEnum.active) {
-      throw ApiException.unauthorized('notActive', {
-        status: 'notActive',
-      });
-    }
-
+  private async createLoginSession(user: User): Promise<LoginResponseDto> {
     const hash = crypto
       .createHash('sha256')
       .update(randomStringGenerator())
@@ -208,75 +215,6 @@ export class AuthService {
     };
   }
 
-  async register(dto: AuthRegisterLoginDto): Promise<void> {
-    const user = await this.usersService.create({
-      ...dto,
-      email: dto.email,
-      role: {
-        id: RoleEnum.user,
-      },
-      status: {
-        id: StatusEnum.inactive,
-      },
-    } as any);
-
-    const hash = await this.jwtService.signAsync(
-      {
-        confirmEmailUserId: user.id,
-      },
-      {
-        secret: this.configService.getOrThrow('auth.confirmEmailSecret', {
-          infer: true,
-        }),
-        expiresIn: this.configService.getOrThrow('auth.confirmEmailExpires', {
-          infer: true,
-        }),
-      },
-    );
-
-    await this.mailService.userSignUp({
-      to: dto.email,
-      data: {
-        hash,
-      },
-    });
-  }
-
-  async confirmEmail(hash: string): Promise<void> {
-    let userId: User['id'];
-
-    try {
-      const jwtData = await this.jwtService.verifyAsync<{
-        confirmEmailUserId: User['id'];
-      }>(hash, {
-        secret: this.configService.getOrThrow('auth.confirmEmailSecret', {
-          infer: true,
-        }),
-      });
-
-      userId = jwtData.confirmEmailUserId;
-    } catch {
-      throw ApiException.validation({
-        hash: 'invalidHash',
-      });
-    }
-
-    const user = await this.usersService.findById(userId);
-
-    if (
-      !user ||
-      user?.status?.id?.toString() !== StatusEnum.inactive.toString()
-    ) {
-      throw ApiException.notFound('invalidUser');
-    }
-
-    user.status = {
-      id: StatusEnum.active,
-    };
-
-    await this.usersService.update(user.id, user);
-  }
-
   async confirmNewEmail(hash: string): Promise<void> {
     let userId: User['id'];
     let newEmail: User['email'];
@@ -311,79 +249,6 @@ export class AuthService {
     };
 
     await this.usersService.update(user.id, user);
-  }
-
-  async forgotPassword(email: string): Promise<void> {
-    const user = await this.usersService.findByEmail(email);
-
-    if (!user) {
-      throw ApiException.validation({ email: 'emailNotExists' });
-    }
-
-    const tokenExpiresIn = this.configService.getOrThrow('auth.forgotExpires', {
-      infer: true,
-    });
-
-    const tokenExpires = Date.now() + ms(tokenExpiresIn);
-
-    const hash = await this.jwtService.signAsync(
-      {
-        forgotUserId: user.id,
-      },
-      {
-        secret: this.configService.getOrThrow('auth.forgotSecret', {
-          infer: true,
-        }),
-        expiresIn: tokenExpiresIn,
-      },
-    );
-
-    await this.mailService.forgotPassword({
-      to: email,
-      data: {
-        hash,
-        tokenExpires,
-      },
-    });
-  }
-
-  async resetPassword(hash: string, password: string): Promise<void> {
-    let userId: User['id'];
-
-    try {
-      const jwtData = await this.jwtService.verifyAsync<{
-        forgotUserId: User['id'];
-      }>(hash, {
-        secret: this.configService.getOrThrow('auth.forgotSecret', {
-          infer: true,
-        }),
-      });
-
-      userId = jwtData.forgotUserId;
-    } catch {
-      throw ApiException.validation({
-        hash: 'invalidHash',
-      });
-    }
-
-    const user = await this.usersService.findById(userId);
-
-    if (!user) {
-      throw ApiException.validation({ hash: 'notFound' });
-    }
-
-    user.password = password;
-
-    await this.sessionService.deleteByUserId({
-      userId: user.id,
-    });
-
-    await this.usersService.update(user.id, user);
-
-    // Notify password reset
-    await this.notificationsService
-      .notifyAuthPasswordReset(user.id, user.email || 'User')
-      .catch(e => console.error('Notification error:', e));
   }
 
   async me(userJwtPayload: JwtPayloadType): Promise<NullableType<User>> {

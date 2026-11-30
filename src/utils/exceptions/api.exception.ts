@@ -74,6 +74,26 @@ export class ApiException extends HttpException {
   }
 
   /**
+   * Helper to throw a too many requests exception (429).
+   */
+  static tooManyRequests(
+    message: string = 'tooManyRequests',
+    errors?: Record<string, any>,
+  ) {
+    return new ApiException(message, HttpStatus.TOO_MANY_REQUESTS, errors);
+  }
+
+  /**
+   * Helper to throw a service unavailable exception (503).
+   */
+  static unavailable(
+    message: string = 'unavailable',
+    errors?: Record<string, any>,
+  ) {
+    return new ApiException(message, HttpStatus.SERVICE_UNAVAILABLE, errors);
+  }
+
+  /**
    * Helper to throw an internal server error exception (500).
    */
   static server(message: string = 'server', errors?: Record<string, any>) {

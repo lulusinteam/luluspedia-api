@@ -11,7 +11,9 @@ import {
   Request,
 } from '@nestjs/common';
 import { AuthService } from '../auth.service';
-import { AuthEmailLoginDto } from '../dto/auth-email-login.dto';
+import { AuthOtpRequestDto } from '../dto/auth-otp-request.dto';
+import { AuthOtpVerifyDto } from '../dto/auth-otp-verify.dto';
+import { AuthOtpRequestResponseDto } from '../dto/auth-otp-request-response.dto';
 import { LoginResponseDto } from '../dto/login-response.dto';
 import { ApiJSendResponse } from '../../../utils/swagger-jsend.decorator';
 import { RoleEnum } from '../../roles/roles.enum';
@@ -26,12 +28,21 @@ import { AdminController } from '../../../utils/decorators/api-controllers.decor
 export class AdminAuthController {
   constructor(private readonly service: AuthService) {}
 
+  @Post('email/otp/request')
+  @ApiJSendResponse(AuthOtpRequestResponseDto)
+  @HttpCode(HttpStatus.OK)
+  public requestOtp(
+    @Body() dto: AuthOtpRequestDto,
+  ): Promise<AuthOtpRequestResponseDto> {
+    return this.service.requestOtp(dto, RoleEnum.admin);
+  }
+
   @SerializeOptions({ groups: ['me'] })
-  @Post('email/login')
+  @Post('email/otp/verify')
   @ApiJSendResponse(LoginResponseDto)
   @HttpCode(HttpStatus.OK)
-  public login(@Body() loginDto: AuthEmailLoginDto): Promise<LoginResponseDto> {
-    return this.service.validateLogin(loginDto, RoleEnum.admin);
+  public verifyOtp(@Body() dto: AuthOtpVerifyDto): Promise<LoginResponseDto> {
+    return this.service.verifyOtp(dto, RoleEnum.admin);
   }
 
   @SerializeOptions({ groups: ['me'] })

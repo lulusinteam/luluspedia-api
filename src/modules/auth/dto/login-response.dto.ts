@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { User } from '../../users/domain/user';
 
 export class LoginResponseDto {
@@ -15,4 +15,9 @@ export class LoginResponseDto {
     type: () => User,
   })
   user: User;
+
+  @ApiPropertyOptional({
+    description: 'true jika nama belum diisi (akun baru / hasil import)',
+  })
+  isNewUser?: boolean;
 }

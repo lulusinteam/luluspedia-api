@@ -8,6 +8,7 @@ import { JwtRefreshStrategy } from '../strategies/jwt-refresh.strategy';
 import { AnonymousStrategy } from '../strategies/anonymous.strategy';
 import { MailModule } from '../../mail/mail.module';
 import { SessionModule } from '../../session/session.module';
+import { AuthOtpModule } from '../otp/auth-otp.module';
 import { UsersModule } from '../../users/users.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { UsersModule } from '../../users/users.module';
     SessionModule,
     PassportModule,
     MailModule,
+    AuthOtpModule,
     JwtModule.register({}),
   ],
   controllers: [AdminAuthController],
