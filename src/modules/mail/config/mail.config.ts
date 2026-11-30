@@ -20,14 +20,14 @@ class EnvironmentVariablesValidator {
   @IsOptional()
   MAIL_PORT: number;
 
-  // Tidak wajib bila email dikirim lewat Resend.
-  @ValidateIf((env: EnvironmentVariablesValidator) => !env.RESEND_API_KEY)
+  // Tidak wajib bila email dikirim lewat Brevo.
+  @ValidateIf((env: EnvironmentVariablesValidator) => !env.BREVO_API_KEY)
   @IsString()
   MAIL_HOST: string;
 
   @IsString()
   @IsOptional()
-  RESEND_API_KEY: string;
+  BREVO_API_KEY: string;
 
   @IsString()
   @IsOptional()
@@ -66,6 +66,6 @@ export default registerAs<MailConfig>('mail', () => {
     ignoreTLS: process.env.MAIL_IGNORE_TLS === 'true',
     secure: process.env.MAIL_SECURE === 'true',
     requireTLS: process.env.MAIL_REQUIRE_TLS === 'true',
-    resendApiKey: process.env.RESEND_API_KEY?.trim() || undefined,
+    brevoApiKey: process.env.BREVO_API_KEY?.trim() || undefined,
   };
 });

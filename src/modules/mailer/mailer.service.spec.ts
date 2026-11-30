@@ -1,21 +1,19 @@
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
-import { Resend } from 'resend';
 import { MailerService } from './mailer.service';
 
 jest.mock('nodemailer', () => ({
   __esModule: true,
   default: { createTransport: jest.fn() },
 }));
-jest.mock('resend', () => ({ Resend: jest.fn() }));
 
 describe('MailerService', () => {
   const smtpSendMail = jest.fn();
-  const resendSend = jest.fn();
+  const fetchMock = jest.fn();
 
-  const createService = (resendApiKey?: string) => {
+  const createService = (brevoApiKey?: string) => {
     const values: Record<string, unknown> = {
-      'mail.resendApiKey': resendApiKey,
+      'mail.brevoApiKey': brevoApiKey,
       'mail.defaultName': 'Luluspedia',
       'mail.defaultEmail': 'noreply@luluspedia.com',
     };
@@ -27,12 +25,10 @@ describe('MailerService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    global.fetch = fetchMock;
     (nodemailer.createTransport as jest.Mock).mockReturnValue({
       sendMail: smtpSendMail,
     });
-    (Resend as unknown as jest.Mock).mockImplementation(() => ({
-      emails: { send: resendSend },
-    }));
   });
 
   const mail = {
@@ -44,36 +40,49 @@ describe('MailerService', () => {
     context: {},
   };
 
-  it('should send through Resend when RESEND_API_KEY is set', async () => {
-    resendSend.mockResolvedValue({ data: { id: 'abc' }, error: null });
+  it('should send through Brevo when BREVO_API_KEY is set', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 201 });
 
-    await createService('re_test').sendMail(mail);
+    await createService('xkeysib-test').sendMail(mail);
 
-    expect(resendSend).toHaveBeenCalledWith({
-      from: '"Luluspedia" <noreply@luluspedia.com>',
-      to: ['user@example.com'],
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.brevo.com/v3/smtp/email',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'api-key': 'xkeysib-test' }),
+      }),
+    );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      sender: { name: 'Luluspedia', email: 'noreply@luluspedia.com' },
+      to: [{ email: 'user@example.com' }],
       subject: '123456 adalah kode masuk',
-      html: '<p>123456</p>',
-      text: 'Kode: 123456',
+      htmlContent: '<p>123456</p>',
+      textContent: 'Kode: 123456',
     });
     expect(smtpSendMail).not.toHaveBeenCalled();
   });
 
-  it('should throw when Resend returns an error', async () => {
-    resendSend.mockResolvedValue({
-      data: null,
-      error: { name: 'validation_error', message: 'Domain not verified' },
+  it('should throw when Brevo returns an error', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: () =>
+        Promise.resolve({
+          code: 'invalid_parameter',
+          message: 'sender is not valid',
+        }),
     });
 
-    await expect(createService('re_test').sendMail(mail)).rejects.toThrow(
-      'Domain not verified',
+    await expect(createService('xkeysib-test').sendMail(mail)).rejects.toThrow(
+      'sender is not valid',
     );
   });
 
-  it('should fall back to SMTP with timeouts when no Resend key', async () => {
+  it('should fall back to SMTP with timeouts when no Brevo key', async () => {
     await createService().sendMail(mail);
 
-    expect(Resend).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(smtpSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'user@example.com',

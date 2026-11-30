@@ -8,6 +8,6 @@ export type MailConfig = {
   ignoreTLS: boolean;
   secure: boolean;
   requireTLS: boolean;
-  /** Jika diisi, email dikirim lewat Resend HTTP API, bukan SMTP. */
-  resendApiKey?: string;
+  /** Jika diisi, email dikirim lewat Brevo HTTP API, bukan SMTP. */
+  brevoApiKey?: string;
 };

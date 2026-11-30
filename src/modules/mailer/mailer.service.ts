@@ -3,25 +3,21 @@ import fs from 'node:fs/promises';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import Handlebars from 'handlebars';
-import { Resend } from 'resend';
 import { AllConfigType } from '../../config/config.type';
 
 // Batas waktu SMTP supaya request tidak menggantung bila port SMTP diblokir
 // (mis. Railway Hobby); default nodemailer bisa sampai 2 menit.
 const SMTP_TIMEOUT_MS = 8_000;
 
+const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+
 @Injectable()
 export class MailerService {
   private readonly transporter: nodemailer.Transporter;
-  private readonly resend?: Resend;
+  private readonly brevoApiKey?: string;
 
   constructor(private readonly configService: ConfigService<AllConfigType>) {
-    const resendApiKey = configService.get('mail.resendApiKey', {
-      infer: true,
-    });
-    if (resendApiKey) {
-      this.resend = new Resend(resendApiKey);
-    }
+    this.brevoApiKey = configService.get('mail.brevoApiKey', { infer: true });
 
     this.transporter = nodemailer.createTransport({
       host: configService.get('mail.host', { infer: true }),
@@ -67,26 +63,43 @@ export class MailerService {
       html: mailOptions.html ? mailOptions.html : html,
     };
 
-    if (this.resend) {
-      await this.sendWithResend(message);
+    if (this.brevoApiKey) {
+      await this.sendWithBrevo(message);
       return;
     }
 
     await this.transporter.sendMail(message);
   }
 
-  private async sendWithResend(message: nodemailer.SendMailOptions) {
-    const { error } = await this.resend!.emails.send({
-      from: String(message.from),
-      to: toAddressList(message.to),
-      subject: String(message.subject ?? ''),
-      html: typeof message.html === 'string' ? message.html : undefined,
-      text: typeof message.text === 'string' ? message.text : undefined,
-    } as Parameters<Resend['emails']['send']>[0]);
+  private async sendWithBrevo(message: nodemailer.SendMailOptions) {
+    const response = await fetch(BREVO_SEND_URL, {
+      method: 'POST',
+      headers: {
+        'api-key': this.brevoApiKey!,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: parseAddress(String(message.from)),
+        to: toAddressList(message.to).map(email => ({ email })),
+        subject: String(message.subject ?? ''),
+        htmlContent:
+          typeof message.html === 'string' ? message.html : undefined,
+        textContent:
+          typeof message.text === 'string' ? message.text : undefined,
+      }),
+      signal: AbortSignal.timeout(SMTP_TIMEOUT_MS),
+    });
 
-    // Resend tidak melempar error; kegagalan dikembalikan di `error`.
-    if (error) {
-      throw new Error(`Resend: ${error.name} - ${error.message}`);
+    // Brevo membalas non-2xx dengan body { code, message } saat gagal.
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        message?: string;
+      };
+      throw new Error(
+        `Brevo: ${body.code ?? response.status} - ${body.message ?? response.statusText}`,
+      );
     }
   }
 }
@@ -95,3 +108,10 @@ const toAddressList = (to: nodemailer.SendMailOptions['to']): string[] =>
   (Array.isArray(to) ? to : [to])
     .filter(Boolean)
     .map(item => (typeof item === 'string' ? item : item!.address));
+
+// `"Nama" <email@domain>` atau `email@domain` -> { name, email } untuk Brevo.
+const parseAddress = (address: string): { name?: string; email: string } => {
+  const match = address.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  if (!match) return { email: address.trim() };
+  return { name: match[1] || undefined, email: match[2].trim() };
+};
