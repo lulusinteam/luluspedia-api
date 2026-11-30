@@ -32,6 +32,7 @@ import { MailModule } from './modules/mail/mail.module';
 import { SessionModule } from './modules/session/session.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { GoogleFormModule } from './modules/google-form/google-form.module';
 import validationOptions from './utils/validation-options';
 import { AllConfigType } from './config/config.type';
 import { ResolvePromisesInterceptor } from './utils/serializer.interceptor';
@@ -128,6 +129,7 @@ async function bootstrap() {
       MailModule,
       SessionModule,
       DashboardModule,
+      GoogleFormModule,
     ],
   });
   documentUser = filterByTag(documentUser, 'User');

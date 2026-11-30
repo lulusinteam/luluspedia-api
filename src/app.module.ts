@@ -11,6 +11,7 @@ import fileConfig from './modules/files/config/file.config';
 import facebookConfig from './modules/auth-facebook/config/facebook.config';
 import googleConfig from './modules/auth-google/config/google.config';
 import appleConfig from './modules/auth-apple/config/apple.config';
+import googleFormConfig from './modules/google-form/config/google-form.config';
 import path from 'path';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -48,6 +49,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { APP_GUARD } from '@nestjs/core';
 import { DomainGuard } from './utils/guards/domain.guard';
 import { AdminAuthModule } from './modules/auth/admin/admin-auth.module';
+import { GoogleFormModule } from './modules/google-form/google-form.module';
 
 // <database-block>
 const infrastructureDatabaseModule = (databaseConfig() as DatabaseConfig)
@@ -76,6 +78,7 @@ const infrastructureDatabaseModule = (databaseConfig() as DatabaseConfig)
         facebookConfig,
         googleConfig,
         appleConfig,
+        googleFormConfig,
       ],
       envFilePath: ['.env'],
     }),
@@ -129,6 +132,7 @@ const infrastructureDatabaseModule = (databaseConfig() as DatabaseConfig)
     NotificationsModule,
     DashboardModule,
     RolesModule,
+    GoogleFormModule,
   ],
   providers: [
     {
