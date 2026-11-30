@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { FileType } from '../../files/domain/file';
 
 export class DashboardRecommendationResponseDto {
   @ApiProperty()
@@ -7,8 +8,9 @@ export class DashboardRecommendationResponseDto {
   @ApiProperty()
   title: string;
 
-  @ApiProperty({ required: false, nullable: true })
-  cover?: string | null;
+  // FileType agar path ditransform jadi URL (S3 presigned/local) saat serialisasi.
+  @ApiProperty({ type: () => FileType, required: false, nullable: true })
+  cover?: FileType | null;
 
   @ApiProperty()
   questionCount: number;

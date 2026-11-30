@@ -34,6 +34,7 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
       .createQueryBuilder('user_tryout')
       .leftJoinAndSelect('user_tryout.user', 'user')
       .leftJoinAndSelect('user_tryout.tryout', 'tryout')
+      .leftJoinAndSelect('tryout.cover', 'tryoutCover')
       .leftJoinAndSelect('tryout.groups', 'tryoutGroups')
       .leftJoinAndSelect('tryout.questions', 'questions')
       .leftJoinAndSelect('questions.group', 'questionGroup')

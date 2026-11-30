@@ -71,7 +71,7 @@ export class DashboardService {
       title: activeAttempt.tryout.title,
       progressPercentage,
       remainingSeconds,
-      cover: activeAttempt.tryout.cover?.path,
+      cover: activeAttempt.tryout.cover ?? null,
     };
   }
 
@@ -87,7 +87,7 @@ export class DashboardService {
     return tryouts.map(t => ({
       id: t.id,
       title: t.title,
-      cover: t.cover?.path,
+      cover: t.cover ?? null,
       questionCount: t.questionCount || 0,
       categoryLabel: t.category.label,
     }));
