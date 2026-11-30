@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsBoolean,
   IsEmail,
+  ValidateIf,
 } from 'class-validator';
 import validateConfig from '../../../utils/validate-config';
 import { MailConfig } from './mail-config.type';
@@ -19,8 +20,14 @@ class EnvironmentVariablesValidator {
   @IsOptional()
   MAIL_PORT: number;
 
+  // Tidak wajib bila email dikirim lewat Resend.
+  @ValidateIf((env: EnvironmentVariablesValidator) => !env.RESEND_API_KEY)
   @IsString()
   MAIL_HOST: string;
+
+  @IsString()
+  @IsOptional()
+  RESEND_API_KEY: string;
 
   @IsString()
   @IsOptional()
@@ -59,5 +66,6 @@ export default registerAs<MailConfig>('mail', () => {
     ignoreTLS: process.env.MAIL_IGNORE_TLS === 'true',
     secure: process.env.MAIL_SECURE === 'true',
     requireTLS: process.env.MAIL_REQUIRE_TLS === 'true',
+    resendApiKey: process.env.RESEND_API_KEY?.trim() || undefined,
   };
 });
