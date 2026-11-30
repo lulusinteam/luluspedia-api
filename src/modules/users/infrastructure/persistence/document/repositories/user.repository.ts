@@ -24,6 +24,25 @@ export class UsersDocumentRepository implements UserRepository {
     return UserMapper.toDomain(userObject);
   }
 
+  async createMany(data: User[]): Promise<User[]> {
+    const userObjects = await this.usersModel.insertMany(
+      data.map(item => UserMapper.toPersistence(item)),
+    );
+    return userObjects.map(userObject => UserMapper.toDomain(userObject));
+  }
+
+  async findExistingEmails(emails: string[]): Promise<string[]> {
+    if (!emails.length) return [];
+
+    const userObjects = await this.usersModel.find(
+      { email: { $in: emails } },
+      { email: 1 },
+    );
+    return userObjects
+      .map(userObject => userObject.email)
+      .filter(Boolean) as string[];
+  }
+
   async findManyWithPagination({
     filterOptions,
     sortOptions,

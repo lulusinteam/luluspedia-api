@@ -27,6 +27,27 @@ export class UsersRelationalRepository implements UserRepository {
     return UserMapper.toDomain(newEntity);
   }
 
+  async createMany(data: User[]): Promise<User[]> {
+    // save() dengan array dibungkus satu transaksi oleh TypeORM.
+    const entities = await this.usersRepository.save(
+      data.map(item =>
+        this.usersRepository.create(UserMapper.toPersistence(item)),
+      ),
+    );
+    return entities.map(entity => UserMapper.toDomain(entity));
+  }
+
+  async findExistingEmails(emails: string[]): Promise<string[]> {
+    if (!emails.length) return [];
+
+    const entities = await this.usersRepository.find({
+      select: { id: true, email: true },
+      where: { email: In(emails) },
+      withDeleted: true,
+    });
+    return entities.map(entity => entity.email).filter(Boolean) as string[];
+  }
+
   async findManyWithPagination({
     filterOptions,
     sortOptions,

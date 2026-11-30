@@ -24,6 +24,8 @@ import {
   ApiJSendPaginatedResponse,
 } from '../../utils/swagger-jsend.decorator';
 import { DeleteUserResponseDto } from './dto/delete-user-response.dto';
+import { ImportUsersDto } from './dto/import-users.dto';
+import { ImportUsersResultDto } from './dto/import-users-result.dto';
 import { AdminController } from '../../utils/decorators/api-controllers.decorator';
 
 @AdminController('users')
@@ -38,6 +40,13 @@ export class UsersAdminController {
   @HttpCode(HttpStatus.CREATED)
   create(@Body() createProfileDto: CreateUserDto): Promise<User> {
     return this.usersService.create(createProfileDto);
+  }
+
+  @ApiJSendResponse(ImportUsersResultDto)
+  @Post('import')
+  @HttpCode(HttpStatus.OK)
+  importUsers(@Body() dto: ImportUsersDto): Promise<ImportUsersResultDto> {
+    return this.usersService.importUsers(dto);
   }
 
   @ApiJSendPaginatedResponse(User)

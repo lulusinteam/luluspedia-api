@@ -10,6 +10,19 @@ export abstract class UserRepository {
     data: Omit<User, 'id' | 'createdAt' | 'deletedAt' | 'updatedAt'>,
   ): Promise<User>;
 
+  /**
+   * Insert banyak user dalam satu transaksi: gagal satu, gagal semua.
+   */
+  abstract createMany(
+    data: Omit<User, 'id' | 'createdAt' | 'deletedAt' | 'updatedAt'>[],
+  ): Promise<User[]>;
+
+  /**
+   * Email yang sudah dipakai, termasuk user yang di-soft-delete
+   * (email tetap terkunci oleh unique index).
+   */
+  abstract findExistingEmails(emails: string[]): Promise<string[]>;
+
   abstract findManyWithPagination({
     filterOptions,
     sortOptions,

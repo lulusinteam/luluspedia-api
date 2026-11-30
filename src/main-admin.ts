@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory, Reflector } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { useContainer } from 'class-validator';
 import { AdminAppModule } from './admin-app.module';
@@ -17,9 +18,17 @@ import { JSendExceptionFilter } from './utils/jsend-exception.filter';
 import { RedisIoAdapter } from './utils/redis-io.adapter';
 
 async function bootstrapAdmin() {
-  const app = await NestFactory.create(AdminAppModule, { cors: true });
+  const app = await NestFactory.create<NestExpressApplication>(AdminAppModule, {
+    cors: true,
+  });
   useContainer(app.select(AdminAppModule), { fallbackOnErrors: true });
   const configService = app.get(ConfigService<AllConfigType>);
+  // Samakan dengan proses user; import CSV 1.000 baris bisa melewati default 100kb.
+  const maxBodySize = configService.getOrThrow('app.maxBodySize', {
+    infer: true,
+  });
+  app.useBodyParser('json', { limit: maxBodySize });
+  app.useBodyParser('urlencoded', { extended: true, limit: maxBodySize });
 
   app.enableShutdownHooks();
   app.setGlobalPrefix(

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { isEmail } from 'class-validator';
 import { ApiException } from '../../utils/exceptions/api.exception';
 import { CreateUserDto } from './dto/create-user.dto';
 import { NullableType } from '../../utils/types/nullable.type';
@@ -15,6 +16,11 @@ import { FileType } from '../files/domain/file';
 import { Role } from '../roles/domain/role';
 import { Status } from '../statuses/domain/status';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ImportUsersDto } from './dto/import-users.dto';
+import {
+  ImportUserRowResultDto,
+  ImportUsersResultDto,
+} from './dto/import-users-result.dto';
 
 import { NotificationsService } from '../notifications/services/notifications.service';
 
@@ -104,6 +110,96 @@ export class UsersService {
       .catch(e => console.error('Notification error:', e));
 
     return user;
+  }
+
+  /**
+   * Import user dari CSV (sudah di-parse client). Hanya kolom email:
+   * user dibuat role User, status Active, nama kosong (diisi saat login pertama).
+   */
+  async importUsers(dto: ImportUsersDto): Promise<ImportUsersResultDto> {
+    const seen = new Set<string>();
+    const rows: ImportUserRowResultDto[] = dto.rows.map(({ row, email }) => {
+      const normalized = email?.toLowerCase().trim() || null;
+
+      if (!normalized) {
+        return {
+          row,
+          email: null,
+          result: 'failed',
+          errors: { email: 'emailRequired' },
+        };
+      }
+      if (!isEmail(normalized)) {
+        return {
+          row,
+          email: normalized,
+          result: 'failed',
+          errors: { email: 'emailInvalid' },
+        };
+      }
+      if (seen.has(normalized)) {
+        return {
+          row,
+          email: normalized,
+          result: 'failed',
+          errors: { email: 'duplicateInFile' },
+        };
+      }
+      seen.add(normalized);
+      return { row, email: normalized, result: 'created' };
+    });
+
+    const existing = new Set(
+      await this.usersRepository.findExistingEmails([...seen]),
+    );
+    for (const item of rows) {
+      if (item.result === 'created' && existing.has(item.email as string)) {
+        item.result = 'skipped';
+        item.errors = { email: 'emailAlreadyExists' };
+      }
+    }
+
+    const toCreate = rows.filter(item => item.result === 'created');
+
+    if (!dto.dryRun && toCreate.length) {
+      try {
+        await this.usersRepository.createMany(
+          toCreate.map(item => ({
+            email: item.email,
+            firstName: null,
+            lastName: null,
+            provider: AuthProvidersEnum.email,
+            socialId: null,
+            role: { id: RoleEnum.user },
+            status: { id: StatusEnum.active },
+          })),
+        );
+      } catch (error) {
+        // Email diambil proses lain di antara cek dan insert; transaksi sudah rollback.
+        if (error?.code === '23505') {
+          throw ApiException.fail(
+            'importConflict',
+            { rows: 'importConflict' },
+            HttpStatus.CONFLICT,
+          );
+        }
+        throw error;
+      }
+    }
+
+    const count = (result: ImportUserRowResultDto['result']) =>
+      rows.filter(item => item.result === result).length;
+
+    return {
+      dryRun: dto.dryRun,
+      summary: {
+        total: rows.length,
+        created: count('created'),
+        skipped: count('skipped'),
+        failed: count('failed'),
+      },
+      rows,
+    };
   }
 
   findManyWithPagination({
