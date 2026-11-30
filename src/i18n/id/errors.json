@@ -31,6 +31,7 @@
   "otpQuotaExceeded": "Terlalu banyak permintaan kode. Coba lagi dalam 15 menit.",
   "otpLocked": "Terlalu banyak percobaan gagal. Coba lagi besok.",
   "adminNotFound": "Email ini tidak terdaftar sebagai admin.",
+  "emailNotRegistered": "Email ini belum terdaftar. Hubungi admin untuk dibuatkan akun.",
   "mailSendFailed": "Email gagal dikirim. Coba lagi sebentar lagi.",
   "tooManyRequests": "Terlalu banyak permintaan. Coba lagi nanti.",
   "unavailable": "Layanan sedang tidak tersedia. Coba lagi nanti.",

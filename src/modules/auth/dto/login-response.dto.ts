@@ -17,7 +17,7 @@ export class LoginResponseDto {
   user: User;
 
   @ApiPropertyOptional({
-    description: 'true jika nama belum diisi (akun baru / hasil import)',
+    description: 'true jika nama belum diisi (akun dari admin / hasil import)',
   })
   isNewUser?: boolean;
 }

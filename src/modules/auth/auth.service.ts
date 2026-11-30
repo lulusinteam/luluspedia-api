@@ -10,7 +10,6 @@ import { AuthOtpVerifyDto } from './dto/auth-otp-verify.dto';
 import { AuthOtpRequestResponseDto } from './dto/auth-otp-request-response.dto';
 import { OtpService } from './otp/otp.service';
 import { AuthUpdateDto } from './dto/auth-update.dto';
-import { AuthProvidersEnum } from './auth-providers.enum';
 import { SocialInterface } from '../social/interfaces/social.interface';
 import { NullableType } from '../../utils/types/nullable.type';
 import { LoginResponseDto } from './dto/login-response.dto';
@@ -56,26 +55,10 @@ export class AuthService {
     dto: AuthOtpVerifyDto,
     scope: RoleEnum,
   ): Promise<LoginResponseDto> {
-    let user = await this.usersService.findByEmail(dto.email);
+    const user = await this.usersService.findByEmail(dto.email);
     this.assertScope(user, scope);
 
     await this.otpService.verify(dto.email, dto.code);
-
-    if (!user) {
-      // Hanya domain user yang sampai sini; admin tanpa akun ditolak di assertScope.
-      const created = await this.usersService.create({
-        email: dto.email,
-        firstName: null,
-        lastName: null,
-        provider: AuthProvidersEnum.email,
-        role: { id: RoleEnum.user },
-      });
-      user = await this.usersService.findById(created.id);
-    }
-
-    if (!user) {
-      throw ApiException.validation({ email: 'userNotFound' });
-    }
 
     const loginResponse = await this.createLoginSession(user);
 
@@ -86,10 +69,14 @@ export class AuthService {
   }
 
   /**
-   * Domain admin hanya untuk akun admin yang sudah ada; domain user menolak
-   * akun admin. Email belum terdaftar di domain user = pendaftaran.
+   * Login OTP hanya untuk akun yang sudah ada (dibuat admin atau lewat import);
+   * tidak ada pendaftaran mandiri. Domain admin hanya untuk akun admin,
+   * domain user menolak akun admin.
    */
-  private assertScope(user: NullableType<User>, scope: RoleEnum): void {
+  private assertScope(
+    user: NullableType<User>,
+    scope: RoleEnum,
+  ): asserts user is User {
     const roleId = user?.role?.id?.toString();
 
     if (scope === RoleEnum.admin) {
@@ -99,7 +86,11 @@ export class AuthService {
       return;
     }
 
-    if (user && roleId === RoleEnum.admin.toString()) {
+    if (!user) {
+      throw ApiException.validation({ email: 'emailNotRegistered' });
+    }
+
+    if (roleId === RoleEnum.admin.toString()) {
       throw ApiException.validation({ email: 'forbiddenRole' });
     }
   }

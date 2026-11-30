@@ -70,7 +70,7 @@ Semua label UI/API/DB memakai kosakata ini.
 | 3 | Storage OTP | **Tabel Postgres baru `auth_otps`** |
 | 4 | Password lama | **Endpoint dihapus**, **kolom disimpan** (nullable, tidak dipakai) |
 
-Konsekuensi #1: di domain admin (`:7000`) hanya akun ber-role `admin` yang boleh minta OTP; email non-admin ditolak dan akun **tidak** dibuat otomatis. Di domain user (`:3002`) email tak dikenal diperlakukan sebagai pendaftaran (akun dibuat saat verifikasi sukses, role `User`, status `Active`).
+Konsekuensi #1: di domain admin (`:7000`) hanya akun ber-role `admin` yang boleh minta OTP; email non-admin ditolak dan akun **tidak** dibuat otomatis. Di domain user (`:3002`) email yang belum terdaftar juga ditolak (`emailNotRegistered`) dan akun **tidak** dibuat otomatis; akun user hanya dibuat oleh admin (form atau import CSV).
 
 ## 5. Aturan OTP
 

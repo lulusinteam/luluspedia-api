@@ -31,6 +31,7 @@
   "otpQuotaExceeded": "Too many code requests. Try again in 15 minutes.",
   "otpLocked": "Too many failed attempts. Try again tomorrow.",
   "adminNotFound": "This email is not registered as an admin.",
+  "emailNotRegistered": "This email is not registered. Contact an admin to get an account.",
   "mailSendFailed": "Failed to send email. Please try again shortly.",
   "tooManyRequests": "Too many requests. Try again later.",
   "unavailable": "Service unavailable. Try again later.",
