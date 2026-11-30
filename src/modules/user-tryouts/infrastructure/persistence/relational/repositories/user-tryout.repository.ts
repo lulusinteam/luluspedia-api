@@ -15,6 +15,14 @@ import { UserAnswerEntity } from '../entities/user-answer.entity';
 import { UserAnswer } from '../../../../domain/user-answer';
 import { UserAnswerMapper } from '../mappers/user-answer.mapper';
 
+/**
+ * Leaderboard score over each user's best score per tryout. Within a category
+ * tryouts share a scale, so they are averaged. Across categories the raw
+ * scales differ (question counts, weights), so only the single best counts.
+ */
+const leaderboardScoreSql = (byCategory: boolean) =>
+  byCategory ? 'AVG(best_score)' : 'MAX(best_score)';
+
 @Injectable()
 export class UserTryoutRelationalRepository implements UserTryoutRepository {
   constructor(
@@ -359,20 +367,23 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
       rank: number;
     }[]
   > {
+    const byCategory = Boolean(categoryId && categoryId !== 'all');
     const leaderboardQuery = this.repository.manager.query(
       `
-      SELECT 
-        u.id as "userId", 
-        u.first_name as "firstName", 
-        u.last_name as "lastName", 
-        f.path as "userPhoto", 
-        AVG(best_score) as "totalScore"
+      SELECT
+        u.id as "userId",
+        u.first_name as "firstName",
+        u.last_name as "lastName",
+        f.path as "userPhoto",
+        ${leaderboardScoreSql(byCategory)} as "totalScore"
       FROM (
         SELECT ut.user_id, ut.tryout_id, MAX(ut.total_score) as best_score
         FROM user_tryouts ut
         INNER JOIN tryouts t ON ut.tryout_id = t.id
         WHERE ut.status = 'completed'
-        ${categoryId && categoryId !== 'all' ? 'AND t.category_id = $2' : ''}
+          AND t.status = 'published'
+          AND t."deletedAt" IS NULL
+        ${byCategory ? 'AND t.category_id = $2' : ''}
         GROUP BY ut.user_id, ut.tryout_id
       ) as user_best_scores
       INNER JOIN "users" u ON u.id = user_best_scores.user_id
@@ -381,7 +392,7 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
       ORDER BY "totalScore" DESC
       LIMIT $1
     `,
-      categoryId && categoryId !== 'all' ? [limit, categoryId] : [limit],
+      byCategory ? [limit, categoryId] : [limit],
     );
 
     const raw = await leaderboardQuery;
@@ -395,35 +406,26 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
   }
 
   async getUserRank(userId: string, categoryId?: string): Promise<number> {
-    const subQuery = this.repository
-      .createQueryBuilder('ut')
-      .innerJoin('ut.tryout', 't')
-      .select('ut.user_id', 'user_id')
-      .addSelect('SUM(ut.total_score)', 'total')
-      .where('ut.status = :status', { status: UserTryoutStatusEnum.completed });
-
-    if (categoryId) {
-      subQuery.andWhere('t.category_id = :categoryId', { categoryId });
-    }
-    subQuery.groupBy('ut.user_id');
-
+    const byCategory = Boolean(categoryId && categoryId !== 'all');
     const raw = await this.repository.manager.query(
       `
       SELECT rank FROM (
-        SELECT user_id, RANK() OVER (ORDER BY AVG(best_score) DESC) as rank
+        SELECT user_id, RANK() OVER (ORDER BY ${leaderboardScoreSql(byCategory)} DESC) as rank
         FROM (
           SELECT ut.user_id, ut.tryout_id, MAX(ut.total_score) as best_score
           FROM user_tryouts ut
           INNER JOIN tryouts t ON ut.tryout_id = t.id
           WHERE ut.status = 'completed'
-          ${categoryId && categoryId !== 'all' ? 'AND t.category_id = $2' : ''}
+            AND t.status = 'published'
+            AND t."deletedAt" IS NULL
+          ${byCategory ? 'AND t.category_id = $2' : ''}
           GROUP BY ut.user_id, ut.tryout_id
         ) as user_best_scores
         GROUP BY user_id
       ) AS ranking
       WHERE user_id = $1
     `,
-      categoryId && categoryId !== 'all' ? [userId, categoryId] : [userId],
+      byCategory ? [userId, categoryId] : [userId],
     );
 
     return raw.length > 0 ? Number(raw[0].rank) : 0;
