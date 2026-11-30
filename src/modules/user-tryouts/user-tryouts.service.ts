@@ -13,7 +13,7 @@ import { User } from '../users/domain/user';
 import { Tryout } from '../tryouts/domain/tryout';
 import { TryoutsService } from '../tryouts/tryouts.service';
 import { UserAnswer } from './domain/user-answer';
-import { getQuestionEarned } from './domain/tryout-scoring';
+import { computeIsPassed, getQuestionEarned } from './domain/tryout-scoring';
 
 import { NotificationsService } from '../notifications/services/notifications.service';
 
@@ -222,6 +222,7 @@ export class UserTryoutsService {
       status: UserTryoutStatusEnum.completed,
       endTime: new Date(),
       totalScore,
+      isPassed: this.computeIsPassed(userTryout, answers, totalScore),
     });
 
     return updated!;
@@ -257,6 +258,24 @@ export class UserTryoutsService {
       status: UserTryoutStatusEnum.completed,
       endTime: new Date(),
       totalScore,
+      isPassed: this.computeIsPassed(userTryout, answers, totalScore),
+    });
+  }
+
+  /**
+   * Pass status frozen at finish time. groupSnapshot already falls back to the
+   * tryout's current groups in the mapper.
+   */
+  private computeIsPassed(
+    userTryout: UserTryout,
+    answers: UserAnswer[],
+    totalScore: number,
+  ): boolean {
+    return computeIsPassed({
+      answers,
+      groupSnapshot: userTryout.groupSnapshot,
+      totalScore,
+      passScore: userTryout.tryout.passScore,
     });
   }
 

@@ -34,6 +34,7 @@ export class UserTryoutMapper {
     domain.endTime = raw.endTime;
     domain.totalScore = raw.totalScore;
     domain.status = raw.status;
+    domain.isPassed = raw.isPassed ?? undefined;
     domain.createdAt = raw.createdAt;
     domain.updatedAt = raw.updatedAt;
     domain.deletedAt = raw.deletedAt;
@@ -63,7 +64,8 @@ export class UserTryoutMapper {
           : null);
 
       domain.groupSnapshot = groupSnapshot;
-      domain.isPassed = computeIsPassed({
+      // Stored at finish time; only compute for attempts not yet finished.
+      domain.isPassed ??= computeIsPassed({
         answers: domain.answers ?? [],
         groupSnapshot,
         totalScore: raw.totalScore,
@@ -89,6 +91,7 @@ export class UserTryoutMapper {
     entity.endTime = domain.endTime;
     entity.totalScore = domain.totalScore;
     entity.status = domain.status;
+    entity.isPassed = domain.isPassed ?? null;
     entity.createdAt = domain.createdAt;
     entity.updatedAt = domain.updatedAt;
     entity.deletedAt = domain.deletedAt;

@@ -74,6 +74,7 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
         'user_tryout.endTime',
         'user_tryout.totalScore',
         'user_tryout.status',
+        'user_tryout.isPassed',
         'user_tryout.createdAt',
         'tryout.id',
         'tryout.title',

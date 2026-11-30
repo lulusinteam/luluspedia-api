@@ -53,6 +53,9 @@ export class UserTryoutEntity extends EntityRelationalHelper {
   })
   status: UserTryoutStatusEnum;
 
+  @Column({ type: 'boolean', name: 'is_passed', nullable: true })
+  isPassed: boolean | null;
+
   @Column({ type: 'jsonb', name: 'question_order', nullable: true })
   questionOrder: string[] | null;
 
