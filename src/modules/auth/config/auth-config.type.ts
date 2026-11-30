@@ -15,4 +15,6 @@ export type AuthConfig = {
   otpWindow: ms.StringValue;
   otpWindowMax: number;
   otpDailyFailMax: number;
+  /** Email owner: selalu boleh masuk admin panel, akun admin dibuat saat login pertama. */
+  ownerEmail?: string;
 };

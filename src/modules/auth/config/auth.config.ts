@@ -1,6 +1,13 @@
 import { registerAs } from '@nestjs/config';
 
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsEmail,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import validateConfig from '../../../utils/validate-config';
 import { AuthConfig } from './auth-config.type';
 import ms from 'ms';
@@ -56,6 +63,11 @@ class EnvironmentVariablesValidator {
   @Min(1)
   @IsOptional()
   AUTH_OTP_DAILY_FAIL_MAX: number;
+
+  // Boleh kosong (`EMAIL_OWNER=`) di .env.
+  @ValidateIf((env: EnvironmentVariablesValidator) => !!env.EMAIL_OWNER)
+  @IsEmail()
+  EMAIL_OWNER: string;
 }
 
 export default registerAs<AuthConfig>('auth', () => {
@@ -85,5 +97,6 @@ export default registerAs<AuthConfig>('auth', () => {
     otpDailyFailMax: process.env.AUTH_OTP_DAILY_FAIL_MAX
       ? parseInt(process.env.AUTH_OTP_DAILY_FAIL_MAX, 10)
       : 20,
+    ownerEmail: process.env.EMAIL_OWNER?.trim().toLowerCase() || undefined,
   };
 });

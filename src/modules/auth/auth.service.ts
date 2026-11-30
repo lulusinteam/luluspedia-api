@@ -9,6 +9,7 @@ import { AuthOtpRequestDto } from './dto/auth-otp-request.dto';
 import { AuthOtpVerifyDto } from './dto/auth-otp-verify.dto';
 import { AuthOtpRequestResponseDto } from './dto/auth-otp-request-response.dto';
 import { OtpService } from './otp/otp.service';
+import { AuthProvidersEnum } from './auth-providers.enum';
 import { AuthUpdateDto } from './dto/auth-update.dto';
 import { SocialInterface } from '../social/interfaces/social.interface';
 import { NullableType } from '../../utils/types/nullable.type';
@@ -44,7 +45,9 @@ export class AuthService {
     scope: RoleEnum,
   ): Promise<AuthOtpRequestResponseDto> {
     const user = await this.usersService.findByEmail(dto.email);
-    this.assertScope(user, scope);
+    if (!this.isOwnerLogin(dto.email, scope)) {
+      this.assertScope(user, scope);
+    }
 
     return this.otpService.request(dto.email, {
       isAdmin: scope === RoleEnum.admin,
@@ -55,10 +58,20 @@ export class AuthService {
     dto: AuthOtpVerifyDto,
     scope: RoleEnum,
   ): Promise<LoginResponseDto> {
-    const user = await this.usersService.findByEmail(dto.email);
-    this.assertScope(user, scope);
+    const isOwner = this.isOwnerLogin(dto.email, scope);
+    let user = await this.usersService.findByEmail(dto.email);
+    if (!isOwner) {
+      this.assertScope(user, scope);
+    }
 
     await this.otpService.verify(dto.email, dto.code);
+
+    if (isOwner) {
+      user = await this.ensureOwnerAdmin(dto.email, user);
+    }
+    if (!user) {
+      throw ApiException.validation({ email: 'adminNotFound' });
+    }
 
     const loginResponse = await this.createLoginSession(user);
 
@@ -68,10 +81,50 @@ export class AuthService {
     };
   }
 
+  /** Owner (EMAIL_OWNER) selalu boleh minta OTP di domain admin. */
+  private isOwnerLogin(email: string, scope: RoleEnum): boolean {
+    const ownerEmail = this.configService.get('auth.ownerEmail', {
+      infer: true,
+    });
+    return (
+      scope === RoleEnum.admin &&
+      !!ownerEmail &&
+      email.trim().toLowerCase() === ownerEmail
+    );
+  }
+
+  /**
+   * Dipanggil setelah OTP owner valid: buat akun admin bila belum ada,
+   * atau naikkan role ke admin bila akun sudah ada sebagai user.
+   */
+  private async ensureOwnerAdmin(
+    email: string,
+    user: NullableType<User>,
+  ): Promise<NullableType<User>> {
+    if (!user) {
+      const created = await this.usersService.create({
+        email,
+        firstName: null,
+        lastName: null,
+        provider: AuthProvidersEnum.email,
+        role: { id: RoleEnum.admin },
+      });
+      return this.usersService.findById(created.id);
+    }
+
+    if (user.role?.id?.toString() !== RoleEnum.admin.toString()) {
+      return this.usersService.update(user.id, {
+        role: { id: RoleEnum.admin },
+      });
+    }
+
+    return user;
+  }
+
   /**
    * Login OTP hanya untuk akun yang sudah ada (dibuat admin atau lewat import);
-   * tidak ada pendaftaran mandiri. Domain admin hanya untuk akun admin,
-   * domain user menolak akun admin.
+   * tidak ada pendaftaran mandiri. Domain admin hanya untuk akun admin
+   * (kecuali owner, lihat isOwnerLogin), domain user menolak akun admin.
    */
   private assertScope(
     user: NullableType<User>,
