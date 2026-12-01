@@ -59,6 +59,13 @@ export class UserTryoutEntity extends EntityRelationalHelper {
   @Column({ type: 'jsonb', name: 'question_order', nullable: true })
   questionOrder: string[] | null;
 
+  @Column({
+    type: 'jsonb',
+    name: 'doubtful_question_ids',
+    default: () => `'[]'`,
+  })
+  doubtfulQuestionIds: string[];
+
   @Column({ type: 'jsonb', name: 'group_snapshot', nullable: true })
   groupSnapshot:
     | {

@@ -69,6 +69,10 @@ export class UserTryout {
   @ApiProperty({ type: [String], nullable: true })
   questionOrder?: string[] | null;
 
+  // Questions the user flagged as "ragu-ragu" during the attempt
+  @ApiProperty({ type: [String], required: false })
+  doubtfulQuestionIds?: string[];
+
   @ApiProperty({ type: () => GroupSnapshot, isArray: true, nullable: true })
   groupSnapshot?: GroupSnapshot[] | null;
 }

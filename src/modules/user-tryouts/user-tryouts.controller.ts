@@ -13,6 +13,7 @@ import { UserTryoutsService } from './user-tryouts.service';
 import { FindMyAttemptsDto } from './dto/find-my-attempts.dto';
 import { StartAttemptDto } from './dto/start-attempt.dto';
 import { SyncAnswerDto } from './dto/sync-answer.dto';
+import { ToggleDoubtDto } from './dto/toggle-doubt.dto';
 import { FinishAttemptDto } from './dto/finish-attempt.dto';
 import { UserController } from '../../utils/decorators/api-controllers.decorator';
 import { PaginationResponseDto } from '../../utils/dto/pagination-response.dto';
@@ -66,6 +67,15 @@ export class UserTryoutsController {
     @Body() syncAnswerDto: SyncAnswerDto,
   ): Promise<void> {
     return this.userTryoutsService.syncAnswer(request.user.id, syncAnswerDto);
+  }
+
+  @Post('toggle-doubt')
+  @HttpCode(HttpStatus.OK)
+  async toggleDoubt(
+    @Request() request,
+    @Body() toggleDoubtDto: ToggleDoubtDto,
+  ): Promise<void> {
+    return this.userTryoutsService.toggleDoubt(request.user.id, toggleDoubtDto);
   }
 
   @ApiJSendResponse(UserTryoutResponseDto)

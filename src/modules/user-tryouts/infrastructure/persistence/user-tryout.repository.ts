@@ -39,6 +39,12 @@ export abstract class UserTryoutRepository {
     optionSnapshot?: any;
   }): Promise<void>;
 
+  abstract setQuestionDoubt(data: {
+    userTryoutId: string;
+    questionId: string;
+    isDoubtful: boolean;
+  }): Promise<void>;
+
   abstract getAnswersByAttemptId(userTryoutId: string): Promise<any[]>;
 
   abstract findExpiredAttempts(): Promise<UserTryout[]>;

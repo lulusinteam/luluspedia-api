@@ -238,6 +238,39 @@ export class UserTryoutRelationalRepository implements UserTryoutRepository {
       .execute();
   }
 
+  async setQuestionDoubt(data: {
+    userTryoutId: string;
+    questionId: string;
+    isDoubtful: boolean;
+  }): Promise<void> {
+    // Single atomic UPDATE so rapid toggles can't overwrite each other
+    const qb = this.repository
+      .createQueryBuilder()
+      .update(UserTryoutEntity)
+      .where('id = :userTryoutId', { userTryoutId: data.userTryoutId });
+
+    if (data.isDoubtful) {
+      await qb
+        .set({
+          doubtfulQuestionIds: () =>
+            `doubtful_question_ids || jsonb_build_array(CAST(:questionId AS text))`,
+        })
+        .andWhere(
+          `NOT doubtful_question_ids @> jsonb_build_array(CAST(:questionId AS text))`,
+        )
+        .setParameter('questionId', data.questionId)
+        .execute();
+    } else {
+      await qb
+        .set({
+          doubtfulQuestionIds: () =>
+            `doubtful_question_ids - CAST(:questionId AS text)`,
+        })
+        .setParameter('questionId', data.questionId)
+        .execute();
+    }
+  }
+
   async getAnswersByAttemptId(userTryoutId: string): Promise<UserAnswer[]> {
     const entities = await this.answerRepository
       .createQueryBuilder('answer')

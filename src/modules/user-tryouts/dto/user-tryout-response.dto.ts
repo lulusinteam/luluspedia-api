@@ -39,6 +39,9 @@ export class UserTryoutQuestionResponseDto {
   @ApiProperty({ nullable: true })
   selectedOptionId?: string | null;
 
+  @ApiProperty({ description: 'Flagged as ragu-ragu by the user' })
+  isDoubtful: boolean;
+
   @ApiProperty({ type: [UserTryoutOptionResponseDto] })
   options: UserTryoutOptionResponseDto[];
 }

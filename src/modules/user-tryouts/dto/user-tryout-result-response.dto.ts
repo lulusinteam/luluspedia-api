@@ -29,6 +29,9 @@ export class UserTryoutResultQuestionDto {
   @ApiProperty({ required: false, nullable: true })
   selectedOptionId?: string | null;
 
+  @ApiProperty({ description: 'Flagged as ragu-ragu by the user' })
+  isDoubtful: boolean;
+
   @ApiProperty({ required: false, nullable: true })
   correctOptionId?: string | null;
 

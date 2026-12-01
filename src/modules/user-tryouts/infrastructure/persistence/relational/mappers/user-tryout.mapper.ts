@@ -39,6 +39,7 @@ export class UserTryoutMapper {
     domain.updatedAt = raw.updatedAt;
     domain.deletedAt = raw.deletedAt;
     domain.questionOrder = raw.questionOrder;
+    domain.doubtfulQuestionIds = raw.doubtfulQuestionIds ?? [];
     domain.groupSnapshot = raw.groupSnapshot;
 
     if (raw.userAnswers) {
@@ -96,6 +97,9 @@ export class UserTryoutMapper {
     entity.updatedAt = domain.updatedAt;
     entity.deletedAt = domain.deletedAt;
     entity.questionOrder = domain.questionOrder || null;
+    if (domain.doubtfulQuestionIds) {
+      entity.doubtfulQuestionIds = domain.doubtfulQuestionIds;
+    }
     entity.groupSnapshot = domain.groupSnapshot || null;
 
     return entity;
@@ -143,6 +147,10 @@ export class UserTryoutMapper {
         });
       }
 
+      const doubtfulIds = new Set(
+        (domain.doubtfulQuestionIds ?? []).map(id => id.toLowerCase()),
+      );
+
       // Sort questions based on questionOrder if available
       let sortedQuestions = domain.tryout.questions;
       if (domain.questionOrder && domain.questionOrder.length > 0) {
@@ -168,6 +176,7 @@ export class UserTryoutMapper {
         questionDto.image = getFileUrl(q.image?.path);
         questionDto.scoringType = q.scoringType || 'point';
         questionDto.selectedOptionId = qId ? answerMap.get(qId) || null : null;
+        questionDto.isDoubtful = qId ? doubtfulIds.has(qId) : false;
 
         const group = q.group ?? null;
         questionDto.groupId = q.groupId ?? group?.id ?? null;
@@ -236,6 +245,10 @@ export class UserTryoutMapper {
         });
       }
 
+      const doubtfulIds = new Set(
+        (domain.doubtfulQuestionIds ?? []).map(id => id.toLowerCase()),
+      );
+
       // Sort by questionOrder if available, otherwise by orderNumber
       let sortedQuestions = domain.tryout.questions;
       if (domain.questionOrder && domain.questionOrder.length > 0) {
@@ -285,6 +298,7 @@ export class UserTryoutMapper {
 
           qDto.selectedOptionId =
             optSnapshot?.id || userAns?.option?.id || null;
+          qDto.isDoubtful = qId ? doubtfulIds.has(qId) : false;
 
           const optionsToUse = qSnapshot?.options || q.options;
           qDto.correctOptionId =
@@ -342,6 +356,7 @@ export class UserTryoutMapper {
             qDto.groupId = qSnap.groupId ?? null;
             qDto.groupLabel = qSnap.groupLabel ?? null;
             qDto.selectedOptionId = optSnap?.id || null;
+            qDto.isDoubtful = doubtfulIds.has(qId);
 
             const isCorrect = ans.isCorrectSnapshot;
             const weight = ans.weightSnapshot;

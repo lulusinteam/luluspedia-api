@@ -95,12 +95,16 @@ export class UserTryoutsService {
     return this.userTryoutRepository.findInProgressAttemptByUserId(userId);
   }
 
-  async syncAnswer(
+  /**
+   * Ensures the attempt belongs to the user, is still in progress, and contains
+   * the question. Returns that question.
+   */
+  private async findQuestionInActiveAttempt(
     userId: string,
-    data: { userTryoutId: string; questionId: string; optionId: string | null },
-  ): Promise<void> {
-    // Optional: Check if attempt belongs to user and is still in progress
-    const attempt = await this.userTryoutRepository.findById(data.userTryoutId);
+    userTryoutId: string,
+    questionId: string,
+  ) {
+    const attempt = await this.userTryoutRepository.findById(userTryoutId);
     if (!attempt || attempt.user.id !== userId) {
       throw new ApiException('attemptNotFound', 404);
     }
@@ -111,7 +115,7 @@ export class UserTryoutsService {
     // STRICT VALIDATION: Ensure the question actually belongs to this tryout
     const questions = attempt.tryout?.questions || [];
     const question = questions.find(
-      q => q.id.toLowerCase().trim() === data.questionId.toLowerCase().trim(),
+      q => q.id.toLowerCase().trim() === questionId.toLowerCase().trim(),
     );
 
     if (!question) {
@@ -119,6 +123,19 @@ export class UserTryoutsService {
         error: 'This question does not belong to the specified tryout attempt.',
       });
     }
+
+    return question;
+  }
+
+  async syncAnswer(
+    userId: string,
+    data: { userTryoutId: string; questionId: string; optionId: string | null },
+  ): Promise<void> {
+    const question = await this.findQuestionInActiveAttempt(
+      userId,
+      data.userTryoutId,
+      data.questionId,
+    );
 
     // STRICT VALIDATION: Ensure the option actually belongs to this question (if provided)
     let selectedOption: any = null;
@@ -180,6 +197,23 @@ export class UserTryoutsService {
       pointsSnapshot,
       questionSnapshot,
       optionSnapshot,
+    });
+  }
+
+  async toggleDoubt(
+    userId: string,
+    data: { userTryoutId: string; questionId: string; isDoubtful: boolean },
+  ): Promise<void> {
+    const question = await this.findQuestionInActiveAttempt(
+      userId,
+      data.userTryoutId,
+      data.questionId,
+    );
+
+    await this.userTryoutRepository.setQuestionDoubt({
+      userTryoutId: data.userTryoutId,
+      questionId: question.id,
+      isDoubtful: data.isDoubtful,
     });
   }
 
