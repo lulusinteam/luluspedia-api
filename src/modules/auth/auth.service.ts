@@ -69,6 +69,8 @@ export class AuthService {
 
     if (isOwner) {
       user = await this.ensureOwnerAdmin(dto.email, user);
+    } else if (!user && scope === RoleEnum.user) {
+      user = await this.registerOtpUser(dto.email);
     }
     if (!user) {
       throw ApiException.validation({ email: 'adminNotFound' });
@@ -123,14 +125,26 @@ export class AuthService {
   }
 
   /**
-   * Login OTP hanya untuk akun yang sudah ada (dibuat admin atau lewat import);
-   * tidak ada pendaftaran mandiri. Domain admin hanya untuk akun admin
-   * (kecuali owner, lihat isOwnerLogin), domain user menolak akun admin.
+   * Pendaftaran mandiri di domain user: dibuat setelah OTP valid,
+   * nama kosong supaya client lanjut ke complete-profile (isNewUser).
    */
-  private assertScope(
-    user: NullableType<User>,
-    scope: RoleEnum,
-  ): asserts user is User {
+  private async registerOtpUser(email: string): Promise<NullableType<User>> {
+    const created = await this.usersService.create({
+      email,
+      firstName: null,
+      lastName: null,
+      provider: AuthProvidersEnum.email,
+      role: { id: RoleEnum.user },
+    });
+    return this.usersService.findById(created.id);
+  }
+
+  /**
+   * Domain admin hanya untuk akun admin (kecuali owner, lihat isOwnerLogin).
+   * Domain user menolak akun admin; email yang belum terdaftar boleh minta
+   * OTP dan akunnya dibuat saat verify (registerOtpUser).
+   */
+  private assertScope(user: NullableType<User>, scope: RoleEnum): void {
     const roleId = user?.role?.id?.toString();
 
     if (scope === RoleEnum.admin) {
@@ -140,11 +154,7 @@ export class AuthService {
       return;
     }
 
-    if (!user) {
-      throw ApiException.validation({ email: 'emailNotRegistered' });
-    }
-
-    if (roleId === RoleEnum.admin.toString()) {
+    if (user && roleId === RoleEnum.admin.toString()) {
       throw ApiException.validation({ email: 'forbiddenRole' });
     }
   }
