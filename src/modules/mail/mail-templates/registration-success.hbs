@@ -155,29 +155,34 @@
                 style="padding:24px 16px 0 16px;font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
               >
                 <p style='margin:0 0 12px 0;'>Langkah Masuk ke Akun:</p>
-                <p style='margin:0 0 12px 0;'>
-                  <strong>1. Masuk ke Akun {{app_name}}</strong><br />
-                  Klik link di bawah ini untuk menuju halaman login:<br />
-                  <a
-                    href='{{loginUrl}}'
-                    style='color:#1a73e8;font-style:italic;text-decoration:underline;'
-                  >{{loginUrl}}</a>
-                </p>
+                <!-- Satu tabel untuk 1–3 agar nomor dan teks sejajar -->
                 <table
                   role='presentation'
+                  width='100%'
                   cellpadding='0'
                   cellspacing='0'
                   border='0'
-                  style="font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:700;color:#222222;"
+                  style="font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
                 >
                   <tr>
-                    <td valign='top' style='padding:0 6px 12px 3px;'>2.</td>
-                    <td valign='top' style='padding:0 0 12px 0;'>Masukkan alamat
+                    <td valign='top' width='20' style='width:20px;padding:0 0 12px 0;font-weight:700;'>1.</td>
+                    <td valign='top' style='padding:0 0 12px 0;'>
+                      <strong>Masuk ke Akun {{app_name}}</strong><br />
+                      Klik link di bawah ini untuk menuju halaman login:<br />
+                      <a
+                        href='{{loginUrl}}'
+                        style='color:#1a73e8;font-style:italic;text-decoration:underline;'
+                      >{{loginUrl}}</a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td valign='top' width='20' style='width:20px;padding:0 0 12px 0;font-weight:700;'>2.</td>
+                    <td valign='top' style='padding:0 0 12px 0;font-weight:700;'>Masukkan alamat
                       email yang kamu gunakan saat mendaftar.</td>
                   </tr>
                   <tr>
-                    <td valign='top' style='padding:0 6px 0 3px;'>3.</td>
-                    <td valign='top'>Masukkan Kode OTP yang akan dikirimkan ke
+                    <td valign='top' width='20' style='width:20px;font-weight:700;'>3.</td>
+                    <td valign='top' style='font-weight:700;'>Masukkan Kode OTP yang akan dikirimkan ke
                       emailmu untuk verifikasi.</td>
                   </tr>
                 </table>
