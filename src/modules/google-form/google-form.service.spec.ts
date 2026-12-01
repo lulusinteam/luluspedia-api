@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { HttpStatus } from '@nestjs/common';
 import { GoogleFormService } from './google-form.service';
 import { UsersService } from '../users/users.service';
+import { MailService } from '../mail/mail.service';
 import { AuthProvidersEnum } from '../auth/auth-providers.enum';
 import { RoleEnum } from '../roles/roles.enum';
 
@@ -15,13 +16,15 @@ describe('GoogleFormService', () => {
     create: jest.fn(),
     update: jest.fn(),
   };
-  const configService = { get: jest.fn() };
+  const configService = { get: jest.fn(), getOrThrow: jest.fn() };
+  const mailService = { sendRegistrationSuccess: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GoogleFormService,
         { provide: UsersService, useValue: usersService },
+        { provide: MailService, useValue: mailService },
         { provide: ConfigService, useValue: configService },
       ],
     }).compile();
@@ -72,6 +75,23 @@ describe('GoogleFormService', () => {
         provider: AuthProvidersEnum.email,
         role: { id: RoleEnum.user },
       });
+      expect(mailService.sendRegistrationSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'siti@example.com',
+          data: expect.objectContaining({ name: 'Siti  Nur Rahma' }),
+        }),
+      );
+    });
+
+    it('should still succeed when registration mail fails', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      mailService.sendRegistrationSuccess.mockRejectedValueOnce(
+        new Error('ECONNREFUSED'),
+      );
+
+      await expect(
+        service.register({ email: 'siti@example.com', name: 'Siti' }),
+      ).resolves.toEqual({ result: 'created' });
     });
 
     it('should keep existing user name untouched', async () => {
@@ -86,6 +106,7 @@ describe('GoogleFormService', () => {
 
       expect(usersService.update).not.toHaveBeenCalled();
       expect(usersService.create).not.toHaveBeenCalled();
+      expect(mailService.sendRegistrationSuccess).not.toHaveBeenCalled();
     });
 
     it('should fill name of existing user without name', async () => {
@@ -97,6 +118,7 @@ describe('GoogleFormService', () => {
         firstName: 'Siti',
         lastName: null,
       });
+      expect(mailService.sendRegistrationSuccess).toHaveBeenCalled();
     });
 
     it('should treat unique violation as existing', async () => {

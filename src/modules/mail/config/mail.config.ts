@@ -31,6 +31,10 @@ class EnvironmentVariablesValidator {
 
   @IsString()
   @IsOptional()
+  MAIL_ASSETS_URL: string;
+
+  @IsString()
+  @IsOptional()
   MAIL_USER: string;
 
   @IsString()
@@ -67,5 +71,7 @@ export default registerAs<MailConfig>('mail', () => {
     secure: process.env.MAIL_SECURE === 'true',
     requireTLS: process.env.MAIL_REQUIRE_TLS === 'true',
     brevoApiKey: process.env.BREVO_API_KEY?.trim() || undefined,
+    assetsUrl:
+      process.env.MAIL_ASSETS_URL?.trim().replace(/\/$/, '') || undefined,
   };
 });

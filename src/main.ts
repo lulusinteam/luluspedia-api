@@ -9,6 +9,7 @@ import { NestFactory, Reflector } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { useContainer } from 'class-validator';
+import path from 'path';
 import { AppModule } from './app.module';
 import { TryoutsUserModule } from './modules/tryouts/tryouts-user.module';
 import { TryoutsAdminModule } from './modules/tryouts/tryouts-admin.module';
@@ -54,6 +55,17 @@ async function bootstrap() {
   app.useBodyParser('urlencoded', { extended: true, limit: maxBodySize });
 
   app.enableShutdownHooks();
+  // Gambar email (logo, banner) harus URL publik; klien email tidak bisa baca file lokal.
+  app.useStaticAssets(
+    path.join(
+      configService.getOrThrow('app.workingDirectory', { infer: true }),
+      'src',
+      'modules',
+      'mail',
+      'assets',
+    ),
+    { prefix: '/email-assets/', maxAge: '7d' },
+  );
   app.setGlobalPrefix(
     configService.getOrThrow('app.apiPrefix', { infer: true }),
     {

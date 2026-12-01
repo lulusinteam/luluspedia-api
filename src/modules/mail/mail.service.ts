@@ -21,10 +21,11 @@ export class MailService {
       expiresAt: Date;
       expiresInMinutes: number;
       isAdmin: boolean;
+      name?: string | null;
     }>,
   ): Promise<void> {
     const appName = this.configService.get('app.name', { infer: true });
-    const { code, expiresAt, expiresInMinutes, isAdmin } = mailData.data;
+    const { code, expiresAt, expiresInMinutes, isAdmin, name } = mailData.data;
     const expiresAtTime = new Intl.DateTimeFormat('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
@@ -58,8 +59,67 @@ export class MailService {
         expiresInMinutes,
         expiresAtTime,
         isAdmin,
+        name: name || null,
+        logoUrl: this.assetUrl('logo.png'),
+        bannerUrl: this.assetUrl('bg-email-otp.jpg'),
       },
     });
+  }
+
+  async sendRegistrationSuccess(
+    mailData: MailData<{ name: string; programName: string; period: string }>,
+  ): Promise<void> {
+    const appName = this.configService.get('app.name', { infer: true });
+    const { name, programName, period } = mailData.data;
+    const loginUrl =
+      this.configService.getOrThrow('app.frontendDomain', { infer: true }) +
+      '/auth/login';
+
+    await this.mailerService.sendMail({
+      to: mailData.to,
+      subject: `Pendaftaran Berhasil! Mulai ${programName} Sekarang`,
+      text: [
+        `Halo, ${name}!`,
+        `Selamat! Pendaftaranmu untuk ${programName} (Gratis) di ${appName} telah berhasil.`,
+        '',
+        `Periode: ${period}`,
+        '',
+        `1. Masuk ke akun ${appName}: ${loginUrl}`,
+        '2. Masukkan alamat email yang kamu gunakan saat mendaftar.',
+        '3. Masukkan kode OTP yang akan dikirimkan ke emailmu untuk verifikasi.',
+      ].join('\n'),
+      templatePath: path.join(
+        this.configService.getOrThrow('app.workingDirectory', {
+          infer: true,
+        }),
+        'src',
+        'modules',
+        'mail',
+        'mail-templates',
+        'registration-success.hbs',
+      ),
+      context: {
+        app_name: appName,
+        year: new Date().getFullYear(),
+        name,
+        programName,
+        period,
+        loginUrl,
+        logoUrl: this.assetUrl('logo.png'),
+        bannerUrl: this.assetUrl('bg-email-register.jpg'),
+      },
+    });
+  }
+
+  // MAIL_ASSETS_URL (mis. S3) bila diisi; selain itu dilayani main.ts
+  // lewat useStaticAssets di /email-assets/.
+  private assetUrl(file: string): string {
+    const base =
+      this.configService.get('mail.assetsUrl', { infer: true }) ??
+      this.configService
+        .getOrThrow('app.backendDomain', { infer: true })
+        .replace(/\/$/, '') + '/email-assets';
+    return `${base}/${file}`;
   }
 
   async confirmNewEmail(mailData: MailData<{ hash: string }>): Promise<void> {

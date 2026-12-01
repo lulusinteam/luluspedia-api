@@ -9,6 +9,14 @@ class EnvironmentVariablesValidator {
   @MinLength(32)
   @IsOptional()
   GOOGLE_FORM_WEBHOOK_SECRET: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_FORM_PROGRAM_NAME: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_FORM_PERIOD: string;
 }
 
 export default registerAs<GoogleFormConfig>('googleForm', () => {
@@ -16,5 +24,8 @@ export default registerAs<GoogleFormConfig>('googleForm', () => {
 
   return {
     webhookSecret: process.env.GOOGLE_FORM_WEBHOOK_SECRET?.trim() || undefined,
+    programName:
+      process.env.GOOGLE_FORM_PROGRAM_NAME?.trim() || 'Tryout SKD CPNS 2026',
+    period: process.env.GOOGLE_FORM_PERIOD?.trim() || '01 – 30 Desember 2026',
   };
 });

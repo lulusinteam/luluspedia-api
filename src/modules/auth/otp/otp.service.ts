@@ -33,7 +33,7 @@ export class OtpService {
 
   async request(
     email: string,
-    options: { isAdmin: boolean },
+    options: { isAdmin: boolean; name?: string | null },
   ): Promise<OtpRequestResult> {
     const now = Date.now();
     const expiresInMs = ms(this.config('otpExpires'));
@@ -96,6 +96,7 @@ export class OtpService {
           expiresAt,
           expiresInMinutes: Math.round(expiresInMs / 60000),
           isAdmin: options.isAdmin,
+          name: options.name ?? null,
         },
       });
     } catch (error) {

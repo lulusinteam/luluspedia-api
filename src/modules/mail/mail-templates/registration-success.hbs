@@ -1,0 +1,228 @@
+<html lang='id'>
+  <head>
+    <meta charset='UTF-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1.0' />
+    <meta name='color-scheme' content='light' />
+    <meta name='supported-color-schemes' content='light' />
+    <title>Pendaftaran berhasil - {{app_name}}</title>
+    <link
+      href='https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;1,400&display=swap'
+      rel='stylesheet'
+    />
+    <style>
+      @media only screen and (max-width: 480px) {
+        .px {
+          padding-left: 16px !important;
+          padding-right: 16px !important;
+        }
+        .title {
+          font-size: 17px !important;
+          line-height: 24px !important;
+        }
+      }
+    </style>
+  </head>
+  <body style='margin:0;padding:0;background-color:#f2f2f2;'>
+    <!-- Preheader: tampil di notifikasi/inbox list, tidak tampil di body -->
+    <div
+      style='display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;'
+    >
+      Pendaftaranmu untuk
+      {{programName}}
+      di
+      {{app_name}}
+      telah berhasil.
+    </div>
+
+    <table
+      role='presentation'
+      width='100%'
+      cellpadding='0'
+      cellspacing='0'
+      border='0'
+      style='background-color:#f2f2f2;'
+    >
+      <tr>
+        <td align='center' style='padding:14px 16px 32px 16px;'>
+
+          <!-- Logo -->
+          <table
+            role='presentation'
+            width='100%'
+            cellpadding='0'
+            cellspacing='0'
+            border='0'
+            style='max-width:526px;'
+          >
+            <tr>
+              <td align='center' style='padding:0 0 22px 0;'>
+                <img
+                  src='{{logoUrl}}'
+                  width='165'
+                  height='32'
+                  alt='{{app_name}}'
+                  style='display:block;border:0;outline:none;width:165px;height:32px;'
+                />
+              </td>
+            </tr>
+          </table>
+
+          <table
+            role='presentation'
+            width='100%'
+            cellpadding='0'
+            cellspacing='0'
+            border='0'
+            style='max-width:526px;background-color:#ffffff;border-radius:8px;'
+          >
+
+            <!-- Banner -->
+            <tr>
+              <td style='padding:0;'>
+                <img
+                  src='{{bannerUrl}}'
+                  width='526'
+                  alt=''
+                  style='display:block;border:0;outline:none;width:100%;max-width:526px;height:auto;border-radius:8px 8px 0 0;'
+                />
+              </td>
+            </tr>
+
+            <!-- Judul -->
+            <tr>
+              <td class='px' align='center' style='padding:18px 16px 0 16px;'>
+                <h1
+                  class='title'
+                  style="margin:0;font-family:'Inter',Arial,sans-serif;font-size:18px;line-height:24px;font-weight:700;color:#1a1a1a;"
+                >
+                  Pendaftaran Berhasil!<br />
+                  Mulai
+                  {{programName}}
+                  Sekarang &#x1F680;
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Sapaan -->
+            <tr>
+              <td
+                class='px'
+                style="padding:36px 16px 0 16px;font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
+              >
+                <strong>Halo, {{name}}!</strong><br />
+                Selamat! Pendaftaranmu untuk
+                <strong>{{programName}} (Gratis)</strong>
+                di
+                <strong>{{app_name}}</strong>
+                telah berhasil.
+              </td>
+            </tr>
+
+            <!-- Detail pelaksanaan -->
+            <tr>
+              <td class='px' style='padding:24px 16px 0 16px;'>
+                <table
+                  role='presentation'
+                  width='100%'
+                  cellpadding='0'
+                  cellspacing='0'
+                  border='0'
+                  style='background-color:#ebf5fe;border-radius:8px;'
+                >
+                  <tr>
+                    <td
+                      style="padding:16px;font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
+                    >
+                      <p style='margin:0 0 12px 0;font-weight:700;'>Detail
+                        Pelaksanaan:</p>
+                      <ul style='margin:0;padding:0 0 0 20px;'>
+                        <li><strong>Program:</strong>
+                          {{app_name}}
+                          {{programName}}</li>
+                        <li><strong>Periode:</strong> {{period}}</li>
+                        <li><strong>Status:</strong> Terdaftar (Gratis)</li>
+                      </ul>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Langkah masuk -->
+            <tr>
+              <td
+                class='px'
+                style="padding:24px 16px 0 16px;font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
+              >
+                <p style='margin:0 0 12px 0;'>Langkah Masuk ke Akun:</p>
+                <p style='margin:0 0 12px 0;'>
+                  <strong>1. Masuk ke Akun {{app_name}}</strong><br />
+                  Klik link di bawah ini untuk menuju halaman login:<br />
+                  <a
+                    href='{{loginUrl}}'
+                    style='color:#1a73e8;font-style:italic;text-decoration:underline;'
+                  >{{loginUrl}}</a>
+                </p>
+                <table
+                  role='presentation'
+                  cellpadding='0'
+                  cellspacing='0'
+                  border='0'
+                  style="font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;font-weight:700;color:#222222;"
+                >
+                  <tr>
+                    <td valign='top' style='padding:0 6px 12px 3px;'>2.</td>
+                    <td valign='top' style='padding:0 0 12px 0;'>Masukkan alamat
+                      email yang kamu gunakan saat mendaftar.</td>
+                  </tr>
+                  <tr>
+                    <td valign='top' style='padding:0 6px 0 3px;'>3.</td>
+                    <td valign='top'>Masukkan Kode OTP yang akan dikirimkan ke
+                      emailmu untuk verifikasi.</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Penutup -->
+            <tr>
+              <td
+                class='px'
+                style="padding:24px 16px 16px 16px;font-family:'Inter',Arial,sans-serif;font-size:14px;line-height:20px;color:#222222;"
+              >
+                <p style='margin:0 0 12px 0;'>Selamat mengerjakan dan semoga
+                  lolos CPNS
+                  {{year}}!</p>
+                <p style='margin:0 0 20px 0;'>Salam hangat,</p>
+                <p style='margin:0;'>Tim {{app_name}}</p>
+              </td>
+            </tr>
+
+          </table>
+
+          <!-- Footer -->
+          <table
+            role='presentation'
+            width='100%'
+            cellpadding='0'
+            cellspacing='0'
+            border='0'
+            style='max-width:526px;'
+          >
+            <tr>
+              <td
+                align='center'
+                style="padding:22px 16px 0 16px;font-family:'Inter',Arial,sans-serif;font-size:10px;line-height:16px;font-weight:600;color:#4a5361;text-transform:uppercase;"
+              >
+                &copy;{{year}}
+                <span style='color:#1a73e8;'>{{app_name}}</span>
+                All rights reserved.
+              </td>
+            </tr>
+          </table>
+
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

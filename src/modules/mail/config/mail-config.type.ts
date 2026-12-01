@@ -10,4 +10,6 @@ export type MailConfig = {
   requireTLS: boolean;
   /** Jika diisi, email dikirim lewat Brevo HTTP API, bukan SMTP. */
   brevoApiKey?: string;
+  /** Base URL publik gambar email (mis. S3). Kosong = BACKEND_DOMAIN/email-assets. */
+  assetsUrl?: string;
 };

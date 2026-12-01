@@ -51,6 +51,7 @@ export class AuthService {
 
     return this.otpService.request(dto.email, {
       isAdmin: scope === RoleEnum.admin,
+      name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || null,
     });
   }
 
